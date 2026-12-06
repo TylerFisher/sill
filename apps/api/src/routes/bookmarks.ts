@@ -15,6 +15,7 @@ import {
 } from "@sill/schema";
 import {
   addNewBookmarks,
+  createAgent,
   appViewEnabled,
   fetchHydration,
   fetchUrlMetadata,
@@ -49,7 +50,7 @@ async function getAgentForUser(
     return null;
   }
 
-  return new Agent(oauthSession);
+  return createAgent(oauthSession);
 }
 
 /**

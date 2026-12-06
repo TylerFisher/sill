@@ -146,6 +146,18 @@ export const handleBlueskyOAuth = async (account: BlueskyAccountForAuth) => {
 };
 
 /**
+ * Agent that sends app.bsky.* calls to the Bluesky AppView. Non-reference
+ * PDSes (e.g. Tranquil) don't default to an AppView, so the header is required.
+ */
+export const createAgent = (
+  session: ConstructorParameters<typeof Agent>[0],
+): Agent => {
+  const agent = new Agent(session);
+  agent.configureProxy("did:web:api.bsky.app#bsky_appview");
+  return agent;
+};
+
+/**
  * Creates a fresh Agent for a Bluesky account from a freshly restored OAuth
  * session. No caching — see handleBlueskyOAuth.
  * @param account Account object with did, handle, userId, and authVariant
@@ -159,7 +171,7 @@ export const getOrCreateAgent = async (
     return null;
   }
 
-  return new Agent(oauthSession);
+  return createAgent(oauthSession);
 };
 
 export const getBlueskyList = async (

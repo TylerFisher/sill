@@ -4,6 +4,7 @@ export {
   processBlueskyLink,
   handleBlueskyOAuth,
   getOrCreateAgent,
+  createAgent,
   syncMutes,
   syncUserMutesToAppView,
 } from "./bluesky.js";

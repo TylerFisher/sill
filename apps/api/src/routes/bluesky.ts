@@ -3,7 +3,6 @@ import {
   WellKnownHandleResolver,
 } from "@atcute/identity-resolver";
 import { NodeDnsHandleResolver } from "@atcute/identity-resolver-node";
-import { Agent } from "@atproto/api";
 import {
   OAuthCallbackError,
   OAuthResolverError,
@@ -58,6 +57,7 @@ const completeV2Migration = async (did: string, request: Request) => {
   });
 };
 import {
+  createAgent,
   getBlueskyLists,
   linkBlueskyIdentity,
   seedViewer,
@@ -260,7 +260,7 @@ const bluesky = new Hono()
           searchParams,
         );
 
-        const agent = new Agent(oauthSession);
+        const agent = createAgent(oauthSession);
         const profile = await agent.getProfile({
           actor: oauthSession.did,
         });
@@ -282,7 +282,7 @@ const bluesky = new Hono()
             // proceed without an email.
             let email: string | null = null;
             try {
-              const sessionAgent = new Agent(oauthSession);
+              const sessionAgent = createAgent(oauthSession);
               const sessionInfo =
                 await sessionAgent.com.atproto.server.getSession();
 
@@ -568,7 +568,7 @@ const bluesky = new Hono()
         // Keep mutes in sync on each status check: refresh the Bluesky muted
         // words + muted accounts and push the combined preferences to the
         // AppView.
-        void syncMutes(new Agent(oauthSession), account);
+        void syncMutes(createAgent(oauthSession), account);
 
         return c.json({
           status: "connected",
