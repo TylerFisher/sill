@@ -6,7 +6,7 @@ import { db, polarProduct } from "@sill/schema";
 
 // Pin the API contract so Polar's quarterly releases don't change it under us.
 const httpClient = new HTTPClient().addHook("beforeRequest", (req) => {
-  req.headers.set("Polar-Version", "2026-04");
+  req.headers.set("Polar-Version", "2026-10");
   return req;
 });
 
