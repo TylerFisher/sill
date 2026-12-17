@@ -3,6 +3,7 @@ import type { ShareRow } from "../appview.js";
 import { blueskyPostToLinkPost, blueskyRepostToLinkPost } from "./bluesky.js";
 import { communityBookmarkToLinkPost } from "./community-bookmark.js";
 import { cosmikCardToLinkPost } from "./cosmik.js";
+import { marginNoteToLinkPost } from "./margin.js";
 import {
 	mastodonRepostToLinkPost,
 	mastodonStatusToLinkPost,
@@ -24,6 +25,7 @@ import { standardSiteDocumentToLinkPost } from "./standard-site.js";
  * - `site.standard.document` (Leaflet / Offprint docs) → ./standard-site
  * - `app.rocksky.scrobble` (music listen) → ./scrobble
  * - `social.popfeed.feed.review` (film / TV / game review) → ./popfeed
+ * - `at.margin.note` (Margin highlight / comment / bookmark) → ./margin
  *
  * Everything starts from a neutral `base` (the sharer attributed as a bare
  * Bluesky post); unknown collections fall through to the `app.bsky.feed.post`
@@ -46,6 +48,8 @@ export const shareRowToLinkPost = (
 			return scrobbleToLinkPost(share, base);
 		case "social.popfeed.feed.review":
 			return popfeedReviewToLinkPost(share, base);
+		case "at.margin.note":
+			return marginNoteToLinkPost(share, base);
 		case "mastodon.status":
 			return mastodonStatusToLinkPost(share, base);
 		case "mastodon.repost":
