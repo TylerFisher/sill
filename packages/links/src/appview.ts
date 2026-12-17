@@ -40,6 +40,14 @@ export interface Sharer {
   name?: string;
 }
 
+/** A story reference on items. `size` counts its links across all of Bluesky.
+ *  The AppView also sends `event`; Sill doesn't use events. */
+export interface StoryRef {
+  id: string;
+  label?: string;
+  size: number;
+}
+
 export interface UrlItem {
   url: string;
   shares?: number; // distinct sharers (all aggregating endpoints)
@@ -74,6 +82,15 @@ export interface UrlItem {
    *  `game`), used as the `{type}` segment of the popfeed.social card URL. When
    *  absent, `popfeedWorkUrl` falls back to the URN's provider segment. */
   workType?: string;
+  /** The story this URL belongs to (2+ links from 2+ sites). */
+  story?: StoryRef;
+  /** `/v1/trending?stories=true` story entries only: the story's OTHER links
+   *  the network shared. This item is the lead link; its `shares`/`avatars`
+   *  count across all of them. */
+  links?: UrlItem[];
+  /** Story entries only: the lead link's own distinct sharers (`shares` is
+   *  the story-wide total). */
+  linkShares?: number;
   // network-trending only: the most-shared post for this URL, hydrated.
   // `shares` here = that post's reposts + quotes ("Most shared").
   topPost?: ShareRow & { shares: number };
@@ -94,6 +111,9 @@ export interface SubjectPost {
 
 export interface ShareRow {
   url: string;
+  /** `/v1/hydration` only: the canonical URL `url` collapses to, when it
+   *  differs. Listings (trending, stories) report this one. */
+  canonicalUrl?: string;
   actorDid: string;
   collection: string; // e.g. "app.bsky.feed.post" | "app.bsky.feed.repost"
   rkey: string;
@@ -521,6 +541,8 @@ interface UrlPageOptions {
    * `service` filter.
    */
   network?: string;
+  /** `/v1/trending` only: rank a story's links as one entry (see `UrlItem.links`). */
+  stories?: boolean;
 }
 
 /**
@@ -554,6 +576,8 @@ export const fetchUrlPage = async (
     params.set("q", opts.query);
   } else if (opts.sort === "recency") {
     path = "/v1/latest";
+  } else if (opts.stories) {
+    params.set("stories", "true");
   }
   return appViewGet<ListResponse>(path, params);
 };
@@ -570,6 +594,97 @@ export const fetchNetworkTrending = async (
   params.set("limit", String(opts.limit ?? 10));
   const res = await appViewGet<ListResponse>("/v1/network-trending", params);
   return res.items;
+};
+
+export interface NetworkStory {
+  story: StoryRef;
+  /** Distinct people in the viewer's network who shared any of its links. */
+  shares: number;
+  mostRecent: string;
+  /** The story's links the network shared, most-shared first. */
+  items: UrlItem[];
+}
+
+/**
+ * Multi-link stories (`/v1/stories`): among the viewer's network's top links,
+ * or across all of Bluesky when `viewer` is omitted.
+ */
+export const fetchStories = async (opts: {
+  viewer?: string;
+  window: TimeWindow;
+  limit?: number;
+  network?: string;
+}): Promise<NetworkStory[]> => {
+  const params = new URLSearchParams();
+  if (opts.viewer) params.set("viewer", opts.viewer);
+  appendWindow(params, opts.window);
+  params.set("limit", String(opts.limit ?? 20));
+  if (opts.network) params.set("network", opts.network);
+  const res = await appViewGet<{ items: NetworkStory[] }>(
+    "/v1/stories",
+    params
+  );
+  return res.items;
+};
+
+/** One link in a story page (`/v1/stories/:id`). */
+export type StoryPageItem = UrlItem & {
+  /** When the stories worker placed the link (after it crossed the sharer
+   *  threshold). Not when it was published or first shared. */
+  addedAt: string;
+  /** Earliest share anywhere in the index, across URL variants (7-day
+   *  window). Present whenever `shares` > 0. */
+  firstSharedAt?: string;
+  /** Before the story's latest quiet spell of 48h+: older coverage. */
+  previous?: boolean;
+  /** Distinct accounts across the index that shared it (last 7 days). */
+  shares: number;
+  /** With a viewer: distinct people in their network who shared it, and their
+   *  shares as `/v1/hydration` returns them. */
+  networkShares?: number;
+  posts?: ShareRow[];
+};
+
+export interface StoryPage {
+  story: StoryRef;
+  /** Placement times of its first and latest links. */
+  startedAt: string;
+  updatedAt: string;
+  /** Earliest first share among its links: when people started talking. */
+  firstSharedAt?: string;
+  status: "developing" | "closed";
+  /** Distinct accounts that shared any of its links (last 7 days). */
+  shares: number;
+  /** With a viewer: distinct people in their network who shared any link. */
+  networkShares?: number;
+  /** How many links the story has; `items` holds fewer with `shareLimit`. */
+  itemCount: number;
+  items: StoryPageItem[];
+}
+
+/**
+ * One story with every link's card (`/v1/stories/:id`). With `viewer`, adds
+ * the network's counts and posts. Follows merges, so `story.id` can differ
+ * from `id`. Null when unknown (404).
+ */
+export const fetchStory = async (
+  id: string,
+  opts: { viewer?: string; network?: string; shareLimit?: number | null } = {}
+): Promise<StoryPage | null> => {
+  const params = new URLSearchParams();
+  // Only the N most-shared links (default 10); null asks for every link.
+  const shareLimit = opts.shareLimit === undefined ? 10 : opts.shareLimit;
+  if (shareLimit !== null) params.set("shareLimit", String(shareLimit));
+  if (opts.viewer) params.set("viewer", opts.viewer);
+  // Not yet read by the AppView (it defaults to bsky follows); sent so
+  // Mastodon follows count as soon as it is.
+  if (opts.viewer && opts.network) params.set("network", opts.network);
+  try {
+    return await appViewGet("/v1/stories/" + encodeURIComponent(id), params);
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("returned 404")) return null;
+    throw e;
+  }
 };
 
 /**
@@ -878,6 +993,59 @@ const fetchRecordFromSlingshot = async (
   }
 };
 
+const SLINGSHOT_MINIDOC_URL = SLINGSHOT_URL.replace(
+  "blue.microcosm.repo.getRecordByUri",
+  "com.bad-example.identity.resolveMiniDoc"
+);
+
+// ponytail: unbounded and never expires; handles rarely change and the set of
+// handle-less DIDs is small. Add an LRU if memory ever shows it.
+const handleCache = new Map<string, string | null>();
+
+/** A DID's current handle via Slingshot, or null if it has none (or fails). */
+const resolveHandle = async (did: string): Promise<string | null> => {
+  if (handleCache.has(did)) return handleCache.get(did) ?? null;
+  let handle: string | null = null;
+  try {
+    const res = await fetch(
+      `${SLINGSHOT_MINIDOC_URL}?identifier=${encodeURIComponent(did)}`,
+      { signal: AbortSignal.timeout(SLINGSHOT_TIMEOUT_MS) }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as { handle?: string };
+      if (json.handle && json.handle !== "handle.invalid") handle = json.handle;
+    }
+  } catch (e) {
+    console.error("Slingshot resolveMiniDoc failed:", did, e);
+  }
+  handleCache.set(did, handle);
+  return handle;
+};
+
+/**
+ * The AppView sometimes has no handle for an account (its profile data lags),
+ * so cards would show the raw DID. Fill those in from Slingshot. Mutates rows.
+ */
+const fillMissingHandles = async (shares: ShareRow[]): Promise<void> => {
+  const people: { actorDid: string; actorHandle?: string }[] = [];
+  for (const s of shares) {
+    people.push(s);
+    if (s.subject) people.push(s.subject);
+  }
+  const missing = people.filter(
+    (p) => !p.actorHandle && p.actorDid?.startsWith("did:")
+  );
+  if (missing.length === 0) return;
+  const handles = new Map(
+    await Promise.all(
+      [...new Set(missing.map((p) => p.actorDid))].map(
+        async (did) => [did, await resolveHandle(did)] as const
+      )
+    )
+  );
+  for (const p of missing) p.actorHandle = handles.get(p.actorDid) ?? undefined;
+};
+
 // --- UrlItem → link mapping ---
 
 /** Lowercase, accent-stripped, hyphenated slug — for Popfeed video-game URLs. */
@@ -978,6 +1146,7 @@ export const urlItemToLink = (
  * original post (`subject` absent — typically an out-of-network author), try to
  * recover it: first from elsewhere in the same hydrated set (the post or its
  * subject may appear under another share), then from Slingshot by at:// URI.
+ * Also fills in handles the AppView left out (see `fillMissingHandles`).
  * Mutates and returns `shares`.
  */
 export const resolveRepostSubjects = async (
@@ -1049,6 +1218,7 @@ export const resolveRepostSubjects = async (
     })
   );
 
+  await fillMissingHandles(shares);
   return shares;
 };
 

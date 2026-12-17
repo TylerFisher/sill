@@ -39,6 +39,7 @@ export const loader = async ({ request, context }: Route.LoaderArgs) => {
 	try {
 		const result = await apiFilterLinkOccurrences(request, {
 			url: target,
+			storyUrl: url.searchParams.getAll("storyUrl"),
 			time,
 			hideReposts,
 			service,

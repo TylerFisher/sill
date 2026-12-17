@@ -68,6 +68,8 @@ export default [
   ...prefix("links", [
     index("routes/links/index.tsx"),
     route("trending", "routes/links/trending.tsx"),
+    route("stories", "routes/links/stories.tsx"),
+    route("stories/:id", "routes/links/story.tsx"),
     route("domain/:domain", "routes/links/domain.tsx"),
     route("author/:author", "routes/links/author.tsx"),
   ]),

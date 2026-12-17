@@ -8,6 +8,8 @@ import {
   findLinksByDomain,
   fetchLinks,
   networkTopTen,
+  networkStories,
+  getStory,
   pushShareBatches,
 } from "@sill/links";
 
@@ -26,6 +28,11 @@ const FilterLinksSchema = z.object({
   selectedList: z.string().default("all"),
   limit: z.coerce.number().min(1).max(100).default(10),
   url: z.string().optional(),
+  // Repeated param: a story card's other URLs, hydrated alongside `url`.
+  storyUrl: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : [v].flat())),
   minShares: z.coerce.number().optional(),
 });
 
@@ -69,12 +76,15 @@ const links = new Hono()
     if (!userId) {
       return c.json({ error: "Not authenticated" }, 401);
     }
-    const params = c.req.valid("query");
+    const { storyUrl, ...params } = c.req.valid("query");
 
     try {
       const result = await getTimeline({
         userId,
         ...params,
+        storyUrls: storyUrl,
+        // The feed groups a story's links into one entry.
+        stories: true,
       });
       // `cold` = the viewer's AppView seed is still warming (empty feed right
       // after onboarding is expected, not "no links"). Clients show a seeding
@@ -179,6 +189,53 @@ const links = new Hono()
       return c.json({ error: "Internal server error" }, 500);
     }
   })
+  .get(
+    "/stories",
+    zValidator(
+      "query",
+      z.object({
+        days: z.coerce.number().int().min(1).max(30).default(3),
+        scope: z.enum(["network", "global"]).default("network"),
+      })
+    ),
+    async (c) => {
+      const { days, scope } = c.req.valid("query");
+      // Global stories are public, like /trending.
+      const userId =
+        scope === "global" ? null : await getUserIdFromSession(c.req.raw);
+      if (scope === "network" && !userId) {
+        return c.json({ error: "Not authenticated" }, 401);
+      }
+      try {
+        return c.json(await networkStories(userId, days));
+      } catch (error) {
+        console.error("Network stories error:", error);
+        return c.json({ error: "Internal server error" }, 500);
+      }
+    }
+  )
+  // One story and all its links. Viewer-independent, so public.
+  .get(
+    "/stories/:id",
+    zValidator("param", z.object({ id: z.string().uuid() })),
+    zValidator("query", z.object({ all: z.literal("1").optional() })),
+    async (c) => {
+      try {
+        // Logged in: adds the viewer's network counts and posts.
+        const userId = (await getUserIdFromSession(c.req.raw)) ?? undefined;
+        const story = await getStory(
+          c.req.valid("param").id,
+          userId,
+          c.req.valid("query").all === "1"
+        );
+        if (!story) return c.json({ error: "Not found" }, 404);
+        return c.json(story);
+      } catch (error) {
+        console.error("Get story error:", error);
+        return c.json({ error: "Internal server error" }, 500);
+      }
+    }
+  )
   // Example with validation
   .get(
     "/:id",

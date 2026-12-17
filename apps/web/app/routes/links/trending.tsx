@@ -9,6 +9,7 @@ import {
 	Spinner,
 	Text,
 } from "@radix-ui/themes";
+import type { SubscriptionStatus } from "@sill/schema";
 import { TrendingUp } from "lucide-react";
 import { Suspense } from "react";
 import { Await, NavLink } from "react-router";
@@ -16,11 +17,10 @@ import LinkRep from "~/components/linkPosts/LinkRep";
 import NumberRanking from "~/components/linkPosts/NumberRanking";
 import PostRep from "~/components/linkPosts/PostRep";
 import Layout from "~/components/nav/Layout";
-import type { SubscriptionStatus } from "@sill/schema";
+import { apiGetNetworkTopTen } from "~/utils/api-client.server";
+import { getUserFromContext } from "~/utils/context.server";
 import { useLayout } from "../resources/layout-switch";
 import type { Route } from "./+types/trending";
-import { getUserFromContext } from "~/utils/context.server";
-import { apiGetNetworkTopTen } from "~/utils/api-client.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Sill | Trending" }];
 

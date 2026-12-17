@@ -57,6 +57,8 @@ type TimelineItem = {
   mostRecentPostDate: Date;
   posts: LinkPost[];
   avatars?: string[];
+  story?: MostRecentLinkPosts["story"];
+  storyLinks?: MostRecentLinkPosts["storyLinks"];
 };
 
 /**
@@ -178,10 +180,19 @@ const cacheKey = (
   minShares: number,
   sourceId: string,
   network: string,
+  stories: boolean,
 ): string =>
-  [userId, sort, hideReposts, query, window, minShares, sourceId, network].join(
-    "|",
-  );
+  [
+    userId,
+    sort,
+    hideReposts,
+    query,
+    window,
+    minShares,
+    sourceId,
+    network,
+    stories ? "stories" : "",
+  ].join("|");
 
 /** Up to `limit` distinct sharer avatars from a post set, for a face pile. */
 const avatarsFromPosts = (posts: LinkPost[], limit = 3): string[] => {
@@ -351,7 +362,7 @@ const getPostsForUrl = async (
     let shares = await fetchHydration({
       viewer: viewerDid,
       window,
-      urls: [url],
+      urls: [url, ...(args.storyUrls ?? [])],
       hideReposts,
       sourceId,
       network,
@@ -410,6 +421,7 @@ const getRankedEntries = async (
   const window = timeWindow(args.time ?? ONE_DAY_MS);
   const minShares = args.minShares ?? 0;
   const network = networkFromService(args.service);
+  const stories = args.stories ?? false;
 
   const appViewPageLimit = Math.min(
     100,
@@ -425,6 +437,7 @@ const getRankedEntries = async (
     minShares,
     sourceId ?? "",
     network ?? "",
+    stories,
   );
 
   let cached = rankingCache.get(key);
@@ -438,6 +451,7 @@ const getRankedEntries = async (
       hideReposts,
       sourceId,
       network,
+      stories,
       // Pre-filter server-side (AppView applies it when >1) so pages come back
       // already above threshold instead of `buildEntries` thinning each page and
       // forcing extra page-walks; `buildEntries` still filters as a backstop.
@@ -478,6 +492,7 @@ const getRankedEntries = async (
       sourceId,
       network,
       minShares,
+      stories,
     });
     cached.items.push(...next.items);
     if (!next.cursor || next.items.length === 0) {
@@ -511,6 +526,24 @@ const assemblePage = async (
       mostRecentPostDate: new Date(entry.mostRecent),
       posts: [], // hydrated on demand
       avatars: entry.item.avatars,
+      ...(entry.item.story
+        ? {
+            story: {
+              id: entry.item.story.id,
+              label: entry.item.story.label,
+              size: entry.item.story.size,
+              leadShares: entry.item.linkShares,
+            },
+          }
+        : {}),
+      ...(entry.item.links?.length
+        ? {
+            storyLinks: entry.item.links.map((l) => ({
+              link: urlItemToLink(l, null),
+              uniqueActorsCount: l.shares ?? 0,
+            })),
+          }
+        : {}),
     });
   }
   return items;

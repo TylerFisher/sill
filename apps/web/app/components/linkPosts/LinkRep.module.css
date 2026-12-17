@@ -21,3 +21,31 @@
 		width: 120px;
 	}
 }
+
+/* `uniform` cards (story carousel): fill the slide and clamp the variable
+   parts so side-by-side cards come out the same height. */
+.uniform {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+
+.uniform h3 {
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.oneLine > p {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.clamp3 > p {
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}

@@ -313,6 +313,7 @@ export async function apiFilterLinkOccurrences(
     selectedList?: string;
     limit?: number;
     url?: string;
+    storyUrl?: string[];
     minShares?: number;
   },
 ) {
@@ -320,7 +321,10 @@ export async function apiFilterLinkOccurrences(
   const queryParams = Object.fromEntries(
     Object.entries(params)
       .filter(([_, value]) => value !== undefined)
-      .map(([key, value]) => [key, String(value)]),
+      .map(([key, value]) => [
+        key,
+        Array.isArray(value) ? value : String(value),
+      ]),
   );
 
   const response = await client.api.links.filter.$get({
@@ -1677,6 +1681,52 @@ export async function apiGetNetworkTopTen(request: Request) {
   return json;
 }
 
+
+/**
+ * Get multi-link stories the user's network is sharing via API
+ */
+export async function apiGetStories(
+  request: Request,
+  days: number,
+  scope: "network" | "global",
+) {
+  const client = createApiClient(request);
+  const response = await client.api.links.stories.$get({
+    query: { days: String(days), scope },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to get stories: ${response.status}`);
+  }
+
+  const json = await response.json();
+
+  if ("error" in json) {
+    throw new Error(json.error as string);
+  }
+
+  return json;
+}
+
+/**
+ * Get one story and all its links via API. Null when the story is unknown.
+ */
+export async function apiGetStory(request: Request, id: string, all = false) {
+  const client = createApiClient(request);
+  const response = await client.api.links.stories[":id"].$get({
+    param: { id },
+    query: all ? { all: "1" } : {},
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Failed to get story: ${response.status}`);
+  }
+  const json = await response.json();
+  if ("error" in json) {
+    throw new Error(json.error as string);
+  }
+  return json;
+}
 
 /**
  * Start a sync job via API

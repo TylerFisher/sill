@@ -10,6 +10,8 @@ import {
   type LinkPost,
   type MostRecentLinkPosts,
   type NotificationQuery,
+  type RenderedLink,
+  type RenderedLinkPost,
 } from "@sill/schema";
 import {
   getLinksFromBluesky,
@@ -30,6 +32,8 @@ import {
   fetchByAuthor,
   fetchByPublication,
   fetchNetworkTrending,
+  fetchStories,
+  fetchStory,
   fetchQuery,
   networkFromService,
   type PushShare,
@@ -231,7 +235,11 @@ export interface FilterArgs {
   selectedList?: string;
   limit?: number;
   url?: string;
+  /** With `url`: the story's other URLs, hydrated together (story cards). */
+  storyUrls?: string[];
   minShares?: number;
+  /** Group a story's links into one feed entry (popularity sort only). */
+  stories?: boolean;
   /**
    * The DB sources to merge alongside the AppView's Bluesky timeline: Mastodon
    * (all) + Bluesky list posts, never the Bluesky following timeline (which the
@@ -541,6 +549,125 @@ const discoveryWindow = (timeMs?: number): TimeWindow => {
   return timeMs < ONE_DAY_MS
     ? { hours: Math.min(23, Math.max(1, Math.ceil(timeMs / ONE_HOUR_MS))) }
     : { days: Math.min(90, Math.max(1, Math.ceil(timeMs / ONE_DAY_MS))) };
+};
+
+export interface StoryLinks {
+  id: string;
+  label?: string;
+  /** Distinct people in the viewer's network who shared any of its links. */
+  shares: number;
+  links: MostRecentLinkPosts[];
+}
+
+/**
+ * Multi-link stories (AppView `/v1/stories`): the user's network's, or global
+ * (across Bluesky) when `userId` is null.
+ */
+export const networkStories = async (
+  userId: string | null,
+  days = 3,
+): Promise<StoryLinks[]> => {
+  if (!appViewEnabled()) return [];
+  const viewer = userId ? await resolveViewer(userId) : undefined;
+  if (userId && !viewer) return [];
+  const stories = await fetchStories({
+    viewer: viewer ?? undefined,
+    window: { days },
+    network: viewer ? networkFromService("all") : undefined,
+  });
+  return stories.map((s) => ({
+    id: s.story.id,
+    label: s.story.label,
+    shares: s.shares,
+    links: linksFromAppViewItems(s.items),
+  }));
+};
+
+/** One story and all of its links (AppView `/v1/stories/:id`). */
+export interface StoryArticle {
+  link: RenderedLink;
+  /** When the worker placed it in the story. */
+  addedAt: string;
+  /** Earliest share across the index; absent with no shares. */
+  firstSharedAt?: string;
+  /** Older coverage, from before the story's latest 48h+ quiet spell. */
+  previous: boolean;
+  shares: number;
+  networkShares?: number;
+  /** The viewer's network's posts sharing this article, newest first. */
+  posts: RenderedLinkPost[];
+}
+
+export const getStory = async (
+  id: string,
+  userId?: string,
+  /** Every link instead of the 10 most-shared. */
+  all = false,
+): Promise<{
+  /** May differ from the requested id when that story was merged. */
+  id: string;
+  label?: string;
+  status: "developing" | "closed";
+  startedAt: string;
+  updatedAt: string;
+  /** When sharing of any of its links began. */
+  firstSharedAt?: string;
+  shares: number;
+  /** Present when there's a viewer. */
+  networkShares?: number;
+  /** Every link in the story; `articles` may hold fewer. */
+  linkCount: number;
+  /** In the order they joined the story. */
+  articles: StoryArticle[];
+} | null> => {
+  if (!appViewEnabled()) return null;
+  const viewer = userId ? await resolveViewer(userId) : null;
+  const res = await fetchStory(id, {
+    viewer: viewer ?? undefined,
+    network: networkFromService("all"),
+    shareLimit: all ? null : undefined,
+  });
+  if (!res) return null;
+
+  // Resolve every article's posts in one batch, the way the feed does.
+  let rows = res.items.flatMap((item) => item.posts ?? []);
+  rows = await resolveRepostSubjects(rows);
+  rows = await resolveLeafletPublications(rows);
+  const postsByUrl = new Map<string, RenderedLinkPost[]>();
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const post = shareRowToLinkPost(row, userId ?? "");
+    // A post and its reposts share postUrl; keep distinct sharers.
+    const key = `${post.postUrl} ${post.repostActorHandle ?? post.actorHandle}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const url = post.linkUrl ?? row.url;
+    postsByUrl.set(url, [...(postsByUrl.get(url) ?? []), post]);
+  }
+
+  return {
+    id: res.story.id,
+    label: res.story.label,
+    status: res.status,
+    startedAt: res.startedAt,
+    updatedAt: res.updatedAt,
+    firstSharedAt: res.firstSharedAt,
+    shares: res.shares,
+    networkShares: res.networkShares,
+    linkCount: res.itemCount ?? res.items.length,
+    articles: res.items.map((item) => ({
+      link: urlItemToLink(item, null),
+      addedAt: item.addedAt,
+      firstSharedAt: item.firstSharedAt,
+      previous: !!item.previous,
+      shares: item.shares,
+      networkShares: item.networkShares,
+      posts: (postsByUrl.get(item.url) ?? []).sort(
+        (a, b) =>
+          new Date(b.postDate).getTime() - new Date(a.postDate).getTime(),
+      ),
+    })),
+  };
 };
 
 export const findLinksByDomain = async (

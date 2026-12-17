@@ -225,6 +225,20 @@ export interface MostRecentLinkPosts {
   // render "shared by" without hydrating every post upfront; posts are loaded
   // on demand when a card is expanded.
   avatars?: string[];
+  /**
+   * The story this link belongs to. With `storyLinks`, the entry
+   * groups it (lead link = `link`); without, it's a single link from it.
+   */
+  story?: {
+    id: string;
+    label?: string;
+    /** The story's links across all of Bluesky. */
+    size?: number;
+    /** Grouped entries: the lead link's own share count. */
+    leadShares?: number;
+  };
+  /** The story's other links, most-shared first, with their own share counts. */
+  storyLinks?: { link: RenderedLink; uniqueActorsCount: number }[];
 }
 
 export interface NotificationQuery {

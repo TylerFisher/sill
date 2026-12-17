@@ -1,0 +1,56 @@
+.track {
+	display: flex;
+	gap: var(--space-3);
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+	/* Let card shadows/borders render inside the scroll box. */
+	padding: 2px;
+	margin: -2px;
+}
+
+.track::-webkit-scrollbar {
+	display: none;
+}
+
+/* The next slide peeks in at the right edge. */
+.slide {
+	flex: 0 0 85%;
+	scroll-snap-align: start;
+	display: flex;
+	flex-direction: column;
+}
+
+@media (min-width: 768px) {
+	.slide {
+		flex-basis: 70%;
+	}
+}
+
+/* A full link card as a slide: fill the slide's height so cards line up. */
+.full > * {
+	flex: 1;
+	margin-bottom: 0 !important;
+}
+
+.image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	background-color: var(--gray-3);
+}
+
+.title {
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+/* Keep the meta line pinned to the bottom so slides line up. */
+.title + * {
+	margin-top: auto;
+	padding-top: var(--space-2);
+}

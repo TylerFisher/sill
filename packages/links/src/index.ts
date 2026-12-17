@@ -25,6 +25,8 @@ export {
   findLinksByAuthor,
   findLinksByDomain,
   networkTopTen,
+  networkStories,
+  getStory,
 } from "./links.js";
 export {
   getTimeline,

@@ -313,7 +313,8 @@ export const emptyDenormalized = (
 	userId: string,
 ): RenderedLinkPost => ({
 	id: uuidv7(),
-	linkUrl: share.url,
+	// The listing's URL (canonical), so a post matches the card it hydrates.
+	linkUrl: share.canonicalUrl ?? share.url,
 	postUrl: "",
 	postText: "",
 	postDate:

@@ -1,5 +1,5 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { Box, Card, Flex, Spinner } from "@radix-ui/themes";
+import { Box, Card, Flex, Link, Spinner, Text } from "@radix-ui/themes";
 import type { MostRecentLinkPosts, bookmark } from "@sill/schema";
 import type { SubscriptionStatus } from "@sill/schema";
 import groupBy from "object.groupby";
@@ -9,6 +9,7 @@ import LinkRep from "~/components/linkPosts/LinkRep";
 import PostRep from "~/components/linkPosts/PostRep";
 import { ROLLUP_COLLECTIONS } from "./BookmarkRollup";
 import SharedByBug from "./SharedByBug";
+import StoryStrip, { MoreCoverage, SharedArticle } from "./StoryStrip";
 export interface LinkPostRepProps {
 	linkPost: MostRecentLinkPosts;
 	instance: string | undefined;
@@ -105,6 +106,8 @@ const WrapperComponent = ({ layout, children }: WrapperComponentProps) => {
 	return <Box>{children}</Box>;
 };
 
+type StoryLink = NonNullable<MostRecentLinkPosts["link"]>;
+
 const LinkPostRep = ({
 	linkPost,
 	instance,
@@ -161,6 +164,10 @@ const LinkPostRep = ({
 		requested.current = true;
 		const params = new URLSearchParams(searchParams);
 		params.set("url", linkUrl);
+		// Story cards count sharers across every link, so load all their posts.
+		for (const s of linkPost.storyLinks ?? []) {
+			params.append("storyUrl", s.link.sourceUrl ?? s.link.url);
+		}
 		// When the page's default window differs from the hydration route's 24h
 		// default (the discovery pages count over 14d), pin it so the expanded
 		// shares match the card's count. Only when no explicit `time` is set.
@@ -174,6 +181,7 @@ const LinkPostRep = ({
 		needsHydration,
 		fetcher,
 		linkUrl,
+		linkPost.storyLinks,
 		searchParams,
 		hydrationDefaultTime,
 	]);
@@ -196,6 +204,26 @@ const LinkPostRep = ({
 			? linkPost.avatars
 			: getUniqueAvatarUrls(posts);
 	const isLoading = needsHydration && fetcher.state === "loading";
+	const storyLinks = linkPost.storyLinks ?? [];
+	const story = storyLinks.length > 0 ? linkPost.story : undefined;
+	// Story cards: post groups sectioned by the article they shared, in the
+	// card's link order; unmatched posts (URL variants) last, unheaded.
+	const postGroups = Object.entries(groupedPosts);
+	const sections: { link?: StoryLink; groups: typeof postGroups }[] = story
+		? [linkPost.link, ...storyLinks.map((s) => s.link)]
+				.map((link) => ({
+					link,
+					groups: postGroups.filter(
+						([, g]) => g[0]?.linkUrl === (link.sourceUrl ?? link.url),
+					),
+				}))
+				.filter((sec) => sec.groups.length > 0)
+		: [];
+	const sectioned = new Set(sections.flatMap((sec) => sec.groups));
+	sections.push({ groups: postGroups.filter((g) => !sectioned.has(g)) });
+	// One article's posts need no header.
+	const showHeaders =
+		sections.filter((sec) => sec.groups.length > 0).length > 1;
 	const isBookmarked = bookmarks.find(
 		(bookmark) => bookmark.linkUrl === linkPost.link?.url,
 	);
@@ -203,14 +231,39 @@ const LinkPostRep = ({
 	return (
 		<WrapperComponent layout={layout} key={linkPost.link.url}>
 			<div ref={containerRef}>
-				<LinkRep
-					link={linkPost.link}
-					instance={instance}
-					bsky={bsky}
-					layout={layout}
-					isBookmarked={isBookmarked}
-					subscribed={subscribed}
-				/>
+				{story ? (
+					<StoryStrip
+						story={story}
+						lead={linkPost.link}
+						others={storyLinks}
+						renderCard={(link, meta) => (
+							<LinkRep
+								link={link}
+								instance={instance}
+								bsky={bsky}
+								layout={layout}
+								isBookmarked={bookmarks.find((b) => b.linkUrl === link.url)}
+								subscribed={subscribed}
+								uniform
+								footer={
+									<Text as="p" size="2" color="gray" mt="2">
+										{meta}
+									</Text>
+								}
+							/>
+						)}
+					/>
+				) : (
+					<LinkRep
+						link={linkPost.link}
+						instance={instance}
+						bsky={bsky}
+						layout={layout}
+						isBookmarked={isBookmarked}
+						subscribed={subscribed}
+						footer={linkPost.story && <MoreCoverage story={linkPost.story} />}
+					/>
+				)}
 				{linkPost.uniqueActorsCount > 0 && (
 					<Box mt="4">
 						<Collapsible.Root
@@ -231,14 +284,27 @@ const LinkPostRep = ({
 											<Spinner size="3" />
 										</Flex>
 									)}
-									{Object.entries(groupedPosts).map(([postUrl, group]) => (
-										<PostRep
-											key={postUrl}
-											group={group}
-											instance={instance}
-											bsky={bsky}
-											layout={layout}
-										/>
+									{sections.map((sec, i) => (
+										<Box key={sec.link?.url ?? "other"}>
+											{showHeaders &&
+												sec.groups.length > 0 &&
+												(sec.link ? (
+													<SharedArticle link={sec.link} first={i === 0} />
+												) : (
+													<Text as="p" size="2" color="gray" mt="7" mb="-3">
+														Other articles
+													</Text>
+												))}
+											{sec.groups.map(([postUrl, group]) => (
+												<PostRep
+													key={postUrl}
+													group={group}
+													instance={instance}
+													bsky={bsky}
+													layout={layout}
+												/>
+											))}
+										</Box>
 									))}
 								</Box>
 							</Collapsible.Content>
