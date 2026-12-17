@@ -184,11 +184,15 @@ const LinkPostRep = ({
 
 	// Group by post permalink, except bookmark-style collections (Semble / the
 	// community lexicon), which roll up all of a link's bookmarkers into one card
-	// keyed by collection so they render as "{A}, {B}, and {C} bookmarked this …".
+	// keyed by collection so they render as "{A}, {B}, and {C} bookmarked this …",
+	// and Margin notes, which group per person so one card holds all of their
+	// highlights and comments on the link.
 	const groupedPosts = groupBy(posts ?? [], (l) =>
 		ROLLUP_COLLECTIONS.has(l.collection ?? "")
 			? `rollup:${l.collection}`
-			: l.postUrl,
+			: l.collection === "at.margin.note"
+				? `margin:${l.actorUrl}`
+				: l.postUrl,
 	);
 	// Face pile: avatars provided by the row (AppView) or derived from posts.
 	const uniqueActors =

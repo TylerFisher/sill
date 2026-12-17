@@ -19,6 +19,29 @@ interface PostRepProps {
 
 type Post = RenderedLinkPost;
 
+const MARGIN_LEAD =
+	/<p class="margin-lead">(Highlighted|Annotated) a passage:<\/p>/g;
+
+/**
+ * One person's Margin notes on a link share a card: their notes in the order
+ * they were written, under one lead-in ("Highlighted 3 passages:", or
+ * "Annotated" when any has a comment) in place of one per note.
+ * ponytail: reads the mapper's HTML lead-ins; a structured field would be
+ * sturdier if the mapper's wording changes.
+ */
+const mergeMarginNotes = (group: Post[]): string => {
+	const html = [...group]
+		.sort(
+			(a, b) => new Date(a.postDate).getTime() - new Date(b.postDate).getTime(),
+		)
+		.map((p) => p.postText)
+		.join("");
+	const verbs = [...html.matchAll(MARGIN_LEAD)].map((m) => m[1]);
+	if (verbs.length < 2) return html;
+	const verb = verbs.includes("Annotated") ? "Annotated" : "Highlighted";
+	return `<p>${verb} ${verbs.length} passages:</p>${html.replace(MARGIN_LEAD, "")}`;
+};
+
 /**
  * The little source logo in the card corner, keyed off the share's `collection`
  * NSID. `site.standard.document` shares (Leaflet/Offprint/Pckt) carry their
@@ -41,6 +64,8 @@ const resolveSourceLogo = (post: Post): string | null => {
 			return "/rocksky.png";
 		case "social.popfeed.feed.review":
 			return "/popfeed.svg";
+		case "at.margin.note":
+			return "/margin.svg";
 		case "pub.leaflet.content":
 			return "/leaflet.svg";
 		case "app.offprint.content":
@@ -64,6 +89,11 @@ const PostRep = ({
 	const reposters = group
 		.filter((l) => l.repostActorHandle !== l.actorHandle && l.repostActorHandle)
 		.filter((l) => l !== undefined);
+
+	const postText =
+		post.collection === "at.margin.note" && group.length > 1
+			? mergeMarginNotes(group)
+			: post.postText;
 
 	const sourceLogo = resolveSourceLogo(post);
 	const isRollup = ROLLUP_COLLECTIONS.has(post.collection ?? "");
@@ -150,7 +180,7 @@ const PostRep = ({
 							<SourceBadge sources={post.sources} />
 							<PostContent
 								post={{
-									postText: post.postText,
+									postText,
 									postType: post.postType,
 									postImages: post.postImages,
 									rating: post.rating,

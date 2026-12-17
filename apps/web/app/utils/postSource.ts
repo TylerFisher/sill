@@ -21,6 +21,7 @@ const COLLECTION_SOURCES: Record<
 	"community.lexicon.bookmarks.bookmark": { brand: "Sill", noun: null },
 	"app.rocksky.scrobble": { brand: "Rocksky", noun: null },
 	"social.popfeed.feed.review": { brand: "Popfeed", noun: "review" },
+	"at.margin.note": { brand: "Margin", noun: "note" },
 	"pub.leaflet.content": { brand: "Leaflet", noun: "post" },
 	"app.offprint.content": { brand: "Offprint", noun: "post" },
 	"blog.pckt.content": { brand: "Pckt", noun: "post" },
