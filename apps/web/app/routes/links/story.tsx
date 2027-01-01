@@ -18,6 +18,9 @@ import PostRep, { postGroupKey } from "~/components/linkPosts/PostRep";
 import SharedByBug from "~/components/linkPosts/SharedByBug";
 import { PublisherIcon, hostOf } from "~/components/linkPosts/StoryStrip";
 import DisplayHost from "~/components/linkPosts/link/DisplayHost";
+import LinkDescription from "~/components/linkPosts/link/LinkDescription";
+import LinkMetadata from "~/components/linkPosts/link/LinkMetadata";
+import LinkTitle from "~/components/linkPosts/link/LinkTitle";
 import Layout from "~/components/nav/Layout";
 import { useTheme } from "~/routes/resources/theme-switch";
 import { apiGetStory } from "~/utils/api-client.server";
@@ -157,19 +160,6 @@ const NetworkPosts = ({
 	);
 };
 
-/** "3 hours ago", or just the day when the publisher only gave a date. */
-const published = (date: string) => {
-	const d = new Date(`${date}Z`);
-	if (Number.isNaN(d.getTime())) return null;
-	return d.getTime() % 86_400_000 === 0
-		? d.toLocaleDateString("en-US", {
-				month: "long",
-				day: "numeric",
-				timeZone: "UTC",
-			})
-		: timeAgo.format(d, "round-minute");
-};
-
 /**
  * The page's lead: the top article's headline names the story, with the
  * story-wide sentence (children) under it, then the article itself. The
@@ -180,8 +170,6 @@ const Lead = ({ article, ...postProps }: { article: Article } & PostProps) => {
 	const theme = useTheme();
 	const href = link.giftUrl || link.url;
 	const host = hostOf(link.url);
-	const authors = link.authors ?? [];
-	const date = link.publishedDate && published(link.publishedDate);
 	const showImage = !!link.imageUrl && postProps.layout === "default";
 	return (
 		<article>
@@ -217,36 +205,27 @@ const Lead = ({ article, ...postProps }: { article: Article } & PostProps) => {
 			>
 				<DisplayHost link={link} host={host} theme={theme} image={showImage} />
 			</Box>
-			<Heading
-				as="h2"
-				size={{ initial: "6", sm: "7" }}
-				mt="3"
-				style={{ textWrap: "balance" }}
-			>
-				<Link href={href} target="_blank" rel="noreferrer">
-					{link.title || link.url}
-				</Link>
-			</Heading>
-			{link.description && (
-				<Text as="p" size="3" mt="3">
-					{link.description}
-				</Text>
-			)}
-			{(authors.length > 0 || date) && (
-				<Text as="p" size="2" color="gray" mt="3">
-					{authors.map((author, i) => (
-						<Fragment key={author}>
-							{i === 0 ? "By " : i === authors.length - 1 ? " and " : ", "}
-							<Link asChild color="gray">
-								<NavLink to={`/links/author/${encodeURIComponent(author)}`}>
-									{author}
-								</NavLink>
-							</Link>
-						</Fragment>
-					))}
-					{date && (authors.length > 0 ? `, ${date}` : `Published ${date}`)}
-				</Text>
-			)}
+			<LinkTitle
+				title={link.title || link.url}
+				href={href}
+				layout={postProps.layout}
+				host={host}
+				siteName={link.siteName}
+			/>
+			<LinkMetadata
+				authors={link.authors}
+				publishDate={link.publishedDate}
+				articleTags={link.topics || []}
+				bookmark={undefined}
+				url={new URL(href)}
+				host={host}
+				siteName={link.siteName}
+				layout={postProps.layout}
+			/>
+			<LinkDescription
+				description={link.description || ""}
+				layout={postProps.layout}
+			/>
 			<Box pt="2">
 				<NetworkPosts article={article} {...postProps} />
 			</Box>
