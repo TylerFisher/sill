@@ -71,6 +71,7 @@ const newsletter = new Hono()
             userId: dbUser.id,
             hideReposts: digest.hideReposts,
             limit: digest.topAmount,
+            stories: true,
           });
         } catch (error) {
           console.error("Failed to fetch links:", error);
@@ -80,6 +81,7 @@ const newsletter = new Hono()
               userId: dbUser.id,
               hideReposts: digest.hideReposts,
               limit: digest.topAmount,
+            stories: true,
             });
           } catch (error) {
             console.error("Second fetch failed:", error);

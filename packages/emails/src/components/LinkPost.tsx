@@ -1,4 +1,3 @@
-import React from "react";
 import {
 	Column,
 	Heading,
@@ -8,11 +7,12 @@ import {
 	Section,
 	Text,
 } from "@react-email/components";
-import groupBy from "object.groupby";
 import type { MostRecentLinkPosts } from "@sill/schema";
-import Post from "./Post.js";
 import TimeAgo from "javascript-time-ago";
 import en from "javascript-time-ago/locale/en";
+import groupBy from "object.groupby";
+import React from "react";
+import Post from "./Post.js";
 
 import { truncateDescription } from "../utils/misc.js";
 import { isReviewCard, workTypeYearLine } from "../utils/popfeed.js";
@@ -193,6 +193,31 @@ const LinkPost = ({ linkPost, digestUrl, layout }: LinkPostProps) => {
 					)}
 				</Section>
 			</Link>
+			{linkPost.story && linkPost.storyLinks?.length ? (
+				<Section style={storySection}>
+					<Text style={storyHeading}>
+						<Link
+							style={postsLink}
+							href={`https://sill.social/links/stories/${linkPost.story.id}`}
+						>
+							{linkPost.storyLinks.length} more{" "}
+							{linkPost.storyLinks.length === 1 ? "article" : "articles"} on
+							this story from people you follow
+						</Link>
+					</Text>
+					{linkPost.storyLinks.map(({ link: other }) => (
+						<Text key={other.url} style={storyRow}>
+							<span style={storySite}>
+								{other.siteName || new URL(other.url).host}
+							</span>
+							<br />
+							<Link style={storyTitle} href={other.giftUrl || other.url}>
+								{other.title || other.url}
+							</Link>
+						</Text>
+					))}
+				</Section>
+			) : null}
 			{digestUrl ? (
 				<>
 					{uniqueActors.slice(0, 3).map((actor, i) => (
@@ -324,6 +349,30 @@ const accountsHeading = {};
 
 const postsLink = {
 	color: "#9E6C00",
+};
+
+const storySection = {
+	margin: "0 0 20px 0",
+};
+
+const storyHeading = {
+	margin: "0 0 8px 0",
+	fontWeight: 600,
+};
+
+const storyRow = {
+	margin: "0 0 10px 0",
+	lineHeight: 1.3,
+};
+
+const storySite = {
+	color: "gray",
+	fontSize: "12px",
+};
+
+const storyTitle = {
+	color: "black",
+	wordBreak: "break-word" as const,
 };
 
 const metadata = {

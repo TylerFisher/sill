@@ -19,6 +19,20 @@ interface PostRepProps {
 
 type Post = RenderedLinkPost;
 
+/**
+ * Which posts about one link share a card. By post permalink, except
+ * bookmark-style collections (Semble / the community lexicon), which roll up
+ * all of a link's bookmarkers into one card keyed by collection ("{A}, {B},
+ * and {C} bookmarked this …"), and Margin notes, which group per person so one
+ * card holds all of their highlights and comments on the link.
+ */
+export const postGroupKey = (p: Post): string =>
+	ROLLUP_COLLECTIONS.has(p.collection ?? "")
+		? `rollup:${p.collection}`
+		: p.collection === "at.margin.note"
+			? `margin:${p.actorUrl}`
+			: p.postUrl;
+
 const MARGIN_LEAD =
 	/<p class="margin-lead">(Highlighted|Annotated) a passage:<\/p>/g;
 

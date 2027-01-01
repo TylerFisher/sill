@@ -526,28 +526,39 @@ const assemblePage = async (
       mostRecentPostDate: new Date(entry.mostRecent),
       posts: [], // hydrated on demand
       avatars: entry.item.avatars,
-      ...(entry.item.story
-        ? {
-            story: {
-              id: entry.item.story.id,
-              label: entry.item.story.label,
-              size: entry.item.story.size,
-              leadShares: entry.item.linkShares,
-            },
-          }
-        : {}),
-      ...(entry.item.links?.length
-        ? {
-            storyLinks: entry.item.links.map((l) => ({
-              link: urlItemToLink(l, null),
-              uniqueActorsCount: l.shares ?? 0,
-            })),
-          }
-        : {}),
+      ...storyFields(entry),
     });
   }
   return items;
 };
+
+/** A story entry's `story` and `storyLinks` (ranked with `stories: true`). */
+const storyFields = (entry: RankedEntry) => ({
+  ...(entry.item.story
+    ? {
+        story: {
+          id: entry.item.story.id,
+          label: entry.item.story.label,
+          size: entry.item.story.size,
+          leadShares: entry.item.linkShares,
+        },
+      }
+    : {}),
+  ...(entry.item.links?.length
+    ? {
+        storyLinks: entry.item.links.map((l) => ({
+          link: urlItemToLink(l, null),
+          uniqueActorsCount: l.shares ?? 0,
+        })),
+      }
+    : {}),
+});
+
+/** The lead URL plus, for story entries, every other article's URL. */
+const entryUrls = (entry: RankedEntry) => [
+  entry.url,
+  ...(entry.item.links ?? []).map((l) => l.url),
+];
 
 /**
  * Eager variant of `assemblePage`: one batched `/v1/hydration` call fills in
@@ -565,7 +576,7 @@ const hydratePage = async (
   const minShares = args.minShares ?? 0;
   const network = networkFromService(args.service);
 
-  const urls = slice.map((e) => e.url);
+  const urls = slice.flatMap(entryUrls);
   let shares: ShareRow[] = [];
   if (urls.length > 0) {
     try {
@@ -584,15 +595,19 @@ const hydratePage = async (
     }
   }
   const sharesByUrl = new Map<string, ShareRow[]>();
+  // Ranked entries carry the canonical URL; rows carry the variant shared.
   for (const s of shares) {
-    const list = sharesByUrl.get(s.url);
-    if (list) list.push(s);
-    else sharesByUrl.set(s.url, [s]);
+    for (const u of new Set([s.url, s.canonicalUrl ?? s.url])) {
+      const list = sharesByUrl.get(u);
+      if (list) list.push(s);
+      else sharesByUrl.set(u, [s]);
+    }
   }
 
   const items: TimelineItem[] = [];
   for (const entry of slice) {
-    const urlShares = sharesByUrl.get(entry.url) ?? [];
+    // Story entries: sharers of every article in the story.
+    const urlShares = entryUrls(entry).flatMap((u) => sharesByUrl.get(u) ?? []);
     let posts = urlShares.map((s) => shareRowToLinkPost(s, userId));
     const seen = new Set<string>();
     posts = posts
@@ -615,6 +630,7 @@ const hydratePage = async (
       mostRecentPostDate: new Date(entry.mostRecent),
       posts,
       avatars: avatarsFromPosts(posts),
+      ...storyFields(entry),
     });
   }
   return items;

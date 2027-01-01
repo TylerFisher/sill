@@ -672,7 +672,7 @@ export const fetchStory = async (
   opts: { viewer?: string; network?: string; shareLimit?: number | null } = {}
 ): Promise<StoryPage | null> => {
   const params = new URLSearchParams();
-  // Only the N most-shared links (default 10); null asks for every link.
+  // Only links with at least this many shares (default 10); null asks for all.
   const shareLimit = opts.shareLimit === undefined ? 10 : opts.shareLimit;
   if (shareLimit !== null) params.set("shareLimit", String(shareLimit));
   if (opts.viewer) params.set("viewer", opts.viewer);

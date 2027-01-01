@@ -1,5 +1,6 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
 import {
+	AspectRatio,
 	Box,
 	Flex,
 	Heading,
@@ -13,8 +14,7 @@ import groupBy from "object.groupby";
 import { Fragment, useState } from "react";
 import { NavLink, data, redirect } from "react-router";
 import { getUniqueAvatarUrls } from "~/components/linkPosts/LinkPostRep";
-import LinkRep from "~/components/linkPosts/LinkRep";
-import PostRep from "~/components/linkPosts/PostRep";
+import PostRep, { postGroupKey } from "~/components/linkPosts/PostRep";
 import SharedByBug from "~/components/linkPosts/SharedByBug";
 import { PublisherIcon, hostOf } from "~/components/linkPosts/StoryStrip";
 import Layout from "~/components/nav/Layout";
@@ -49,7 +49,6 @@ export const loader = async ({
 	return {
 		story,
 		loggedIn: !!existingUser,
-		subscribed: existingUser?.subscriptionStatus ?? "free",
 		instance:
 			existingUser?.mastodonAccounts[0]?.mastodonInstance?.instance ??
 			undefined,
@@ -73,20 +72,27 @@ const when = (a: Article): string => {
 	return new Date(published) < new Date(shared) ? published : shared;
 };
 
-// ponytail: "has a publish date" stands in for "is an article". It keeps out
-// product pages and most videos; a real article-type field would do better.
-const isArticle = (a: Article) => !!a.link.publishedDate;
+/** Can this link's title name the story? Not a bare URL or just the site's name. */
+const hasHeadline = ({ link }: Article) => {
+	const title = link.title?.trim().toLowerCase();
+	if (!title || !link.description || /^https?:/.test(title)) return false;
+	const host = hostOf(link.url).toLowerCase();
+	// "GoFundMe" on gofundme.com: the host with or without its ending.
+	return ![link.siteName?.toLowerCase(), host, host.split(".")[0]].includes(
+		title,
+	);
+};
 
 /**
  * The story's top story, which stands in for its title (the story label is
- * AI-written, so it isn't shown): the most-shared current article with the
- * publisher's own summary, else the most-shared current link.
+ * AI-written, so it isn't shown): the most-shared current link with a real
+ * headline and the publisher's own summary, else the most-shared current link.
  */
 const pickTop = (articles: Article[]) => {
 	const current = articles
 		.filter((a) => !a.previous)
 		.sort((a, b) => b.shares - a.shares);
-	return current.find((a) => isArticle(a) && a.link.description) ?? current[0];
+	return current.find(hasHeadline) ?? current[0];
 };
 
 /**
@@ -121,7 +127,7 @@ const NetworkPosts = ({
 	const [open, setOpen] = useState(false);
 	const posts = article.posts;
 	if (posts.length === 0) return null;
-	const groups = Object.entries(groupBy(posts, (p) => p.postUrl));
+	const groups = Object.entries(groupBy(posts, postGroupKey));
 	return (
 		<Box mt="3">
 			<Collapsible.Root open={open} onOpenChange={setOpen}>
@@ -146,6 +152,128 @@ const NetworkPosts = ({
 				</Collapsible.Content>
 			</Collapsible.Root>
 		</Box>
+	);
+};
+
+/** "3 hours ago", or just the day when the publisher only gave a date. */
+const published = (date: string) => {
+	const d = new Date(`${date}Z`);
+	if (Number.isNaN(d.getTime())) return null;
+	return d.getTime() % 86_400_000 === 0
+		? d.toLocaleDateString("en-US", {
+				month: "long",
+				day: "numeric",
+				timeZone: "UTC",
+			})
+		: timeAgo.format(d, "round-minute");
+};
+
+/**
+ * The page's lead: the top article's headline names the story, with the
+ * story-wide sentence (children) under it, then the article itself. The
+ * publisher is credited by name because the headline is theirs.
+ */
+const Lead = ({
+	article,
+	children,
+	...postProps
+}: {
+	article: Article;
+	children: React.ReactNode;
+} & PostProps) => {
+	const { link } = article;
+	const href = link.giftUrl || link.url;
+	const host = hostOf(link.url);
+	const authors = link.authors ?? [];
+	const date = link.publishedDate && published(link.publishedDate);
+	const showImage = !!link.imageUrl && postProps.layout === "default";
+	const site = (
+		<Flex gap="2" align="center">
+			<PublisherIcon link={link} />
+			<Text size="2" weight="medium">
+				<Link asChild color="gray" highContrast underline="hover">
+					<NavLink to={`/links/domain/${host}`}>
+						{link.siteName || host}
+					</NavLink>
+				</Link>
+			</Text>
+		</Flex>
+	);
+	return (
+		<article>
+			<Heading
+				as="h2"
+				size={{ initial: "6", sm: "7" }}
+				style={{ textWrap: "balance" }}
+			>
+				<Link
+					href={href}
+					target="_blank"
+					rel="noreferrer"
+					color="gray"
+					highContrast
+					underline="hover"
+				>
+					{link.title || link.url}
+				</Link>
+			</Heading>
+			{children}
+			{showImage ? (
+				// Bleeds through the page panel's 1em padding to its edges.
+				<Box position="relative" mt="5" style={{ marginInline: "-1em" }}>
+					<AspectRatio ratio={16 / 9}>
+						<a href={href} target="_blank" rel="noreferrer" tabIndex={-1}>
+							<img
+								src={link.imageUrl ?? ""}
+								alt=""
+								width="100%"
+								height="100%"
+								// Crop from the bottom first: faces sit near the top.
+								style={{ objectFit: "cover", objectPosition: "center 20%" }}
+							/>
+						</a>
+					</AspectRatio>
+					{/* A tab in the panel's color, like the one on link cards. */}
+					<Box
+						position="absolute"
+						bottom="-1px"
+						left="0"
+						style={{
+							backgroundColor: "var(--gray-1)",
+							padding: "var(--space-2) var(--space-4) var(--space-2) 1em",
+							borderTopRightRadius: "var(--radius-4)",
+						}}
+					>
+						{site}
+					</Box>
+				</Box>
+			) : (
+				<Box mt="4">{site}</Box>
+			)}
+			{(authors.length > 0 || date) && (
+				<Text as="p" size="2" color="gray" mt="2">
+					{authors.map((author, i) => (
+						<Fragment key={author}>
+							{i === 0 ? "By " : i === authors.length - 1 ? " and " : ", "}
+							<Link asChild color="gray">
+								<NavLink to={`/links/author/${encodeURIComponent(author)}`}>
+									{author}
+								</NavLink>
+							</Link>
+						</Fragment>
+					))}
+					{date && (authors.length > 0 ? `, ${date}` : `Published ${date}`)}
+				</Text>
+			)}
+			{link.description && (
+				<Text as="p" size="3" mt="2">
+					{link.description}
+				</Text>
+			)}
+			<Box pt="2">
+				<NetworkPosts article={article} {...postProps} />
+			</Box>
+		</article>
 	);
 };
 
@@ -185,7 +313,7 @@ const CoverageRow = ({
 );
 
 const Story = ({ loaderData }: Route.ComponentProps) => {
-	const { story, loggedIn, instance, bsky, subscribed } = loaderData;
+	const { story, loggedIn, instance, bsky } = loaderData;
 	const layout = useLayout();
 	const [order, setOrder] = useState<"shares" | "timeline">("timeline");
 
@@ -241,25 +369,17 @@ const Story = ({ loaderData }: Route.ComponentProps) => {
 	return (
 		<Layout hideNav={!loggedIn}>
 			{top && (
-				<Box>
-					<Heading as="h2" size="4" mb="3">
-						Top story
-					</Heading>
-					<LinkRep
-						link={{ ...top.link, url: top.link.giftUrl || top.link.url }}
-						instance={instance}
-						bsky={bsky}
-						layout={layout}
-						isBookmarked={undefined}
-						subscribed={subscribed}
-					/>
-					<NetworkPosts
-						article={top}
-						instance={instance}
-						bsky={bsky}
-						layout={layout}
-					/>
-				</Box>
+				<Lead article={top} instance={instance} bsky={bsky} layout={layout}>
+					<Text as="p" size="3" color="gray" mt="3">
+						{plural(story.shares, "person", "people")}
+						{` ${story.shares === 1 ? "has" : "have"} shared `}
+						{plural(story.linkCount, "link", "links")} since this story broke{" "}
+						{ago(story.firstSharedAt ?? story.startedAt)}
+						{story.networkShares
+							? `, including ${plural(story.networkShares, "person", "people")} you follow.`
+							: "."}
+					</Text>
+				</Lead>
 			)}
 
 			{story.articles.length > 0 && (
@@ -281,15 +401,6 @@ const Story = ({ loaderData }: Route.ComponentProps) => {
 							</SegmentedControl.Item>
 						</SegmentedControl.Root>
 					</Flex>
-					<Text as="p" size="3" color="gray" mb="4">
-						{plural(story.shares, "person", "people")}
-						{` ${story.shares === 1 ? "has" : "have"} shared `}
-						{plural(story.linkCount, "link", "links")} since this story broke{" "}
-						{ago(story.firstSharedAt ?? story.startedAt)}
-						{story.networkShares
-							? `, including ${plural(story.networkShares, "person", "people")} you follow.`
-							: "."}
-					</Text>
 					{renderList(current)}
 					{previous.length > 0 && (
 						<>

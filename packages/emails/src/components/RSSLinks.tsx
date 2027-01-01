@@ -1,8 +1,8 @@
 import type { MostRecentLinkPosts } from "@sill/schema";
-import { intro, linkPlug, digestOutro } from "../utils/digestText.js";
+import { renderToString } from "react-dom/server";
+import { digestOutro, intro, linkPlug } from "../utils/digestText.js";
 import { truncateDescription } from "../utils/misc.js";
 import { isReviewCard, workTypeYearLine } from "../utils/popfeed.js";
-import { renderToString } from "react-dom/server";
 
 interface RSSLinksProps {
 	links: MostRecentLinkPosts[];
@@ -76,6 +76,18 @@ const RSSLinks = ({ links, name, digestUrl, subscribed }: RSSLinksProps) => {
 				? `PDF from ${displayHost}`
 				: link.title;
 
+			const others = linkPost.story ? (linkPost.storyLinks ?? []) : [];
+			const storyHtml = others.length
+				? `
+				<p><strong><a href="https://sill.social/links/stories/${linkPost.story?.id}">${others.length} more ${others.length === 1 ? "article" : "articles"} on this story from people you follow</a></strong></p>
+				<ul>${others
+					.map(
+						({ link: o }) =>
+							`<li><span style="font-size: 12px; color: #999;">${o.siteName || new URL(o.url).host}</span><br /><a href="${o.giftUrl || o.url}">${o.title || o.url}</a></li>`,
+					)
+					.join("")}</ul>`
+				: "";
+
 			const sharedBy = `<p style="font-size: 12px; color: #999;">Shared by ${linkPost.uniqueActorsCount} ${linkPost.uniqueActorsCount === 1 ? "person" : "people"}</p>`;
 
 			// Popfeed review: vertical poster beside "{credit} / {title} / {type} • {year}".
@@ -103,6 +115,7 @@ const RSSLinks = ({ links, name, digestUrl, subscribed }: RSSLinksProps) => {
 				<h2><a href="${link.url}">${displayTitle}</a></h2>
 				${link.description ? `<p style="color: #666;">${truncateDescription(link.description)}</p>` : ""}
         ${authors ? `<p style="font-size: 12px; color: #999;">by ${authors}</p>` : ""}
+				${storyHtml}
 				${sharedBy}
         <hr />
 			</div>

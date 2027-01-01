@@ -6,8 +6,7 @@ import groupBy from "object.groupby";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
 import LinkRep from "~/components/linkPosts/LinkRep";
-import PostRep from "~/components/linkPosts/PostRep";
-import { ROLLUP_COLLECTIONS } from "./BookmarkRollup";
+import PostRep, { postGroupKey } from "~/components/linkPosts/PostRep";
 import SharedByBug from "./SharedByBug";
 import StoryStrip, { MoreCoverage, SharedArticle } from "./StoryStrip";
 export interface LinkPostRepProps {
@@ -190,18 +189,7 @@ const LinkPostRep = ({
 		if (fetcher.data?.posts) setPosts(fetcher.data.posts);
 	}, [fetcher.data]);
 
-	// Group by post permalink, except bookmark-style collections (Semble / the
-	// community lexicon), which roll up all of a link's bookmarkers into one card
-	// keyed by collection so they render as "{A}, {B}, and {C} bookmarked this …",
-	// and Margin notes, which group per person so one card holds all of their
-	// highlights and comments on the link.
-	const groupedPosts = groupBy(posts ?? [], (l) =>
-		ROLLUP_COLLECTIONS.has(l.collection ?? "")
-			? `rollup:${l.collection}`
-			: l.collection === "at.margin.note"
-				? `margin:${l.actorUrl}`
-				: l.postUrl,
-	);
+	const groupedPosts = groupBy(posts ?? [], postGroupKey);
 	// Face pile: avatars provided by the row (AppView) or derived from posts.
 	const uniqueActors =
 		linkPost.avatars && linkPost.avatars.length > 0

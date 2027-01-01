@@ -10,6 +10,7 @@
     "backfill:appview": "tsx src/migrate-appview-backfill.ts",
     "reseed:mastodon": "tsx src/reseed-mastodon-cursors.ts",
     "notify:test": "tsx --env-file ../../.env src/send-test-notification.ts",
+    "digest:test": "tsx --env-file ../../.env src/send-test-digest.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

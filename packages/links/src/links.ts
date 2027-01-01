@@ -601,7 +601,7 @@ export interface StoryArticle {
 export const getStory = async (
   id: string,
   userId?: string,
-  /** Every link instead of the 10 most-shared. */
+  /** Every link, not just those with 10+ shares. */
   all = false,
 ): Promise<{
   /** May differ from the requested id when that story was merged. */
