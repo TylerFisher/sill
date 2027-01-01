@@ -14,7 +14,7 @@ import { emptyDenormalized } from "./shared.js";
 import { standardSiteDocumentToLinkPost } from "./standard-site.js";
 
 /**
- * Map an AppView hydration `ShareRow` to Sill's `linkPostDenormalized` shape,
+ * Map an AppView hydration `ShareRow` to Sill's `LinkPost` shape,
  * dispatching on the record's `collection`. Each collection's mapping lives in
  * its own sibling module:
  *

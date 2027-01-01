@@ -8,8 +8,6 @@ export * from "./schema.js";
 
 // Re-export inferred types
 import type {
-  link,
-  linkPostDenormalized,
   user,
   subscription,
   polarProduct,
@@ -35,11 +33,58 @@ import type {
 export type User = typeof user.$inferSelect;
 export type NewUser = typeof user.$inferInsert;
 
-export type Link = typeof link.$inferSelect;
-export type NewLink = typeof link.$inferInsert;
+// A link's card metadata and one share of it, as Sill renders them. These used
+// to be the `link` and `link_post_denormalized` tables; the AppView serves both now.
+export const postType = {
+  enumValues: ["bluesky", "mastodon", "atbookmark"] as const,
+};
 
-export type LinkPost = typeof linkPostDenormalized.$inferSelect;
-export type NewLinkPost = typeof linkPostDenormalized.$inferInsert;
+export type Link = {
+  id: string;
+  url: string;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  giftUrl: string | null;
+  metadata: Record<string, unknown> | null;
+  scraped: boolean | null;
+  publishedDate: string | null;
+  authors: string[] | null;
+  siteName: string | null;
+  topics: string[] | null;
+};
+
+type PostImage = { url: string; alt: string };
+type PostType = (typeof postType.enumValues)[number];
+
+export type LinkPost = {
+  id: string;
+  linkUrl: string;
+  postUrl: string;
+  postText: string;
+  postDate: string;
+  postType: PostType;
+  postImages: PostImage[] | null;
+  actorUrl: string;
+  actorHandle: string;
+  actorName: string | null;
+  actorAvatarUrl: string | null;
+  quotedActorUrl: string | null;
+  quotedActorHandle: string | null;
+  quotedActorName: string | null;
+  quotedActorAvatarUrl: string | null;
+  quotedPostUrl: string | null;
+  quotedPostText: string | null;
+  quotedPostDate: string | null;
+  quotedPostType: PostType | null;
+  quotedPostImages: PostImage[] | null;
+  repostActorUrl: string | null;
+  repostActorHandle: string | null;
+  repostActorName: string | null;
+  repostActorAvatarUrl: string | null;
+  userId: string;
+  listId: string | null;
+};
 
 /**
  * The post a reply is replying to, resolved from a hydrated share's `parent`
@@ -71,7 +116,7 @@ export type RenderedParentPost = Pick<
 
 /**
  * A `LinkPost` as rendered from a hydrated AppView share. These are render-time
- * annotations from the share, not `link_post_denormalized` columns:
+ * annotations from the share, not `LinkPost` fields:
  * - `sources`: canonical source attribution (`"follows"`, a Bluesky feed/list
  *   at-URI, or `mastodon-list://…`) — which feed/list/follow surfaced the share,
  *   for the per-share source badge.
