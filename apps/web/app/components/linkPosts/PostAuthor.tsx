@@ -1,22 +1,22 @@
 import { Link, Text } from "@radix-ui/themes";
+import type { LinkPost } from "@sill/schema";
 import TimeAgo from "javascript-time-ago";
 import en from "javascript-time-ago/locale/en";
-import type { linkPostDenormalized } from "@sill/schema";
 
 TimeAgo.addDefaultLocale(en);
 const timeAgo = new TimeAgo("en-US");
 
 interface PostAuthor {
-	actorUrl: (typeof linkPostDenormalized.$inferSelect)["actorUrl"];
-	actorName: (typeof linkPostDenormalized.$inferSelect)["actorName"];
-	actorHandle: (typeof linkPostDenormalized.$inferSelect)["actorHandle"];
-	actorAvatarUrl: (typeof linkPostDenormalized.$inferSelect)["actorAvatarUrl"];
+	actorUrl: LinkPost["actorUrl"];
+	actorName: LinkPost["actorName"];
+	actorHandle: LinkPost["actorHandle"];
+	actorAvatarUrl: LinkPost["actorAvatarUrl"];
 }
 
 interface PostAuthorProps {
 	actor: PostAuthor;
-	postDate?: (typeof linkPostDenormalized.$inferSelect)["postDate"];
-	postUrl: (typeof linkPostDenormalized.$inferSelect)["postUrl"];
+	postDate?: LinkPost["postDate"];
+	postUrl: LinkPost["postUrl"];
 	layout: "default" | "dense";
 }
 

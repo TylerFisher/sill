@@ -13,7 +13,7 @@ import { uuidv7 } from "uuidv7-js";
 import type { ShareRow, SubjectPost } from "../appview.js";
 
 /**
- * Shared toolkit for the per-collection `ShareRow` → `linkPostDenormalized`
+ * Shared toolkit for the per-collection `ShareRow` → `LinkPost`
  * mappers (see the sibling files in this directory). Pure functions only —
  * no network, no DB. Types are imported from `../appview.js` as `import type`
  * so this module has no runtime dependency back on the HTTP client.

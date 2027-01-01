@@ -414,6 +414,13 @@
       "when": 1783373558143,
       "tag": "0058_add_filter_preset",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798811922080,
+      "tag": "0059_remove_legacy_link_tables",
+      "breakpoints": true
     }
   ]
 }

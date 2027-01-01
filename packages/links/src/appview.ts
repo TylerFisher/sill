@@ -15,7 +15,7 @@ import {
  * Client for the Sill AppView API — a read-only HTTP index over atproto that
  * answers "what URLs are the people I follow sharing?". See API.md for the
  * full contract. This module wraps the REST endpoints we use for the Bluesky
- * timeline. The per-collection `ShareRow` → `linkPostDenormalized` mappers live
+ * timeline. The per-collection `ShareRow` → `LinkPost` mappers live
  * in `./record-mappers/` (dispatched by `shareRowToLinkPost`, re-exported
  * below); this file keeps the HTTP client, response types, Slingshot
  * enrichment, and the `UrlItem` → `link` mapping.
