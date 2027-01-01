@@ -17,7 +17,9 @@ import { getUniqueAvatarUrls } from "~/components/linkPosts/LinkPostRep";
 import PostRep, { postGroupKey } from "~/components/linkPosts/PostRep";
 import SharedByBug from "~/components/linkPosts/SharedByBug";
 import { PublisherIcon, hostOf } from "~/components/linkPosts/StoryStrip";
+import DisplayHost from "~/components/linkPosts/link/DisplayHost";
 import Layout from "~/components/nav/Layout";
+import { useTheme } from "~/routes/resources/theme-switch";
 import { apiGetStory } from "~/utils/api-client.server";
 import { getUserFromContext } from "~/utils/context.server";
 import { useLayout } from "../resources/layout-switch";
@@ -173,54 +175,25 @@ const published = (date: string) => {
  * story-wide sentence (children) under it, then the article itself. The
  * publisher is credited by name because the headline is theirs.
  */
-const Lead = ({
-	article,
-	children,
-	...postProps
-}: {
-	article: Article;
-	children: React.ReactNode;
-} & PostProps) => {
+const Lead = ({ article, ...postProps }: { article: Article } & PostProps) => {
 	const { link } = article;
+	const theme = useTheme();
 	const href = link.giftUrl || link.url;
 	const host = hostOf(link.url);
 	const authors = link.authors ?? [];
 	const date = link.publishedDate && published(link.publishedDate);
 	const showImage = !!link.imageUrl && postProps.layout === "default";
-	const site = (
-		<Flex gap="2" align="center">
-			<PublisherIcon link={link} />
-			<Text size="2" weight="medium">
-				<Link asChild color="gray" highContrast underline="hover">
-					<NavLink to={`/links/domain/${host}`}>
-						{link.siteName || host}
-					</NavLink>
-				</Link>
-			</Text>
-		</Flex>
-	);
 	return (
 		<article>
-			<Heading
-				as="h2"
-				size={{ initial: "6", sm: "7" }}
-				style={{ textWrap: "balance" }}
-			>
-				<Link
-					href={href}
-					target="_blank"
-					rel="noreferrer"
-					color="gray"
-					highContrast
-					underline="hover"
+			{showImage && (
+				// Fills the top of the page panel, through its 1em padding.
+				<Box
+					style={{
+						margin: "-1em -1em 0",
+						overflow: "hidden",
+						borderRadius: "var(--radius-4) var(--radius-4) 0 0",
+					}}
 				>
-					{link.title || link.url}
-				</Link>
-			</Heading>
-			{children}
-			{showImage ? (
-				// Bleeds through the page panel's 1em padding to its edges.
-				<Box position="relative" mt="5" style={{ marginInline: "-1em" }}>
 					<AspectRatio ratio={16 / 9}>
 						<a href={href} target="_blank" rel="noreferrer" tabIndex={-1}>
 							<img
@@ -233,25 +206,34 @@ const Lead = ({
 							/>
 						</a>
 					</AspectRatio>
-					{/* A tab in the panel's color, like the one on link cards. */}
-					<Box
-						position="absolute"
-						bottom="-1px"
-						left="0"
-						style={{
-							backgroundColor: "var(--gray-1)",
-							padding: "var(--space-2) var(--space-4) var(--space-2) 1em",
-							borderTopRightRadius: "var(--radius-4)",
-						}}
-					>
-						{site}
-					</Box>
 				</Box>
-			) : (
-				<Box mt="4">{site}</Box>
+			)}
+			{/* The same site-name tab as link cards, cut into the image's corner. */}
+			{/* Its fill matches the page panel here, not a card. */}
+			<Box
+				style={
+					{ "--color-panel-solid": "var(--gray-1)" } as React.CSSProperties
+				}
+			>
+				<DisplayHost link={link} host={host} theme={theme} image={showImage} />
+			</Box>
+			<Heading
+				as="h2"
+				size={{ initial: "6", sm: "7" }}
+				mt="3"
+				style={{ textWrap: "balance" }}
+			>
+				<Link href={href} target="_blank" rel="noreferrer">
+					{link.title || link.url}
+				</Link>
+			</Heading>
+			{link.description && (
+				<Text as="p" size="3" mt="3">
+					{link.description}
+				</Text>
 			)}
 			{(authors.length > 0 || date) && (
-				<Text as="p" size="2" color="gray" mt="2">
+				<Text as="p" size="2" color="gray" mt="3">
 					{authors.map((author, i) => (
 						<Fragment key={author}>
 							{i === 0 ? "By " : i === authors.length - 1 ? " and " : ", "}
@@ -263,11 +245,6 @@ const Lead = ({
 						</Fragment>
 					))}
 					{date && (authors.length > 0 ? `, ${date}` : `Published ${date}`)}
-				</Text>
-			)}
-			{link.description && (
-				<Text as="p" size="3" mt="2">
-					{link.description}
 				</Text>
 			)}
 			<Box pt="2">
@@ -366,20 +343,22 @@ const Story = ({ loaderData }: Route.ComponentProps) => {
 		);
 	};
 
+	const sentence = (
+		<Text as="p" size="3" color="gray">
+			{plural(story.shares, "person", "people")}
+			{` ${story.shares === 1 ? "has" : "have"} shared `}
+			{plural(story.linkCount, "link", "links")} since this story broke{" "}
+			{ago(story.firstSharedAt ?? story.startedAt)}
+			{story.networkShares
+				? `, including ${plural(story.networkShares, "person", "people")} you follow.`
+				: "."}
+		</Text>
+	);
+
 	return (
 		<Layout hideNav={!loggedIn}>
 			{top && (
-				<Lead article={top} instance={instance} bsky={bsky} layout={layout}>
-					<Text as="p" size="3" color="gray" mt="3">
-						{plural(story.shares, "person", "people")}
-						{` ${story.shares === 1 ? "has" : "have"} shared `}
-						{plural(story.linkCount, "link", "links")} since this story broke{" "}
-						{ago(story.firstSharedAt ?? story.startedAt)}
-						{story.networkShares
-							? `, including ${plural(story.networkShares, "person", "people")} you follow.`
-							: "."}
-					</Text>
-				</Lead>
+				<Lead article={top} instance={instance} bsky={bsky} layout={layout} />
 			)}
 
 			{story.articles.length > 0 && (
@@ -401,6 +380,7 @@ const Story = ({ loaderData }: Route.ComponentProps) => {
 							</SegmentedControl.Item>
 						</SegmentedControl.Root>
 					</Flex>
+					<Box mb="4">{sentence}</Box>
 					{renderList(current)}
 					{previous.length > 0 && (
 						<>
