@@ -28,6 +28,18 @@
 	}
 }
 
+/* The "see more" end card: narrower, since it only holds a line of text. */
+.slide.more {
+	flex-basis: 55%;
+	text-decoration: none;
+}
+
+@media (min-width: 768px) {
+	.slide.more {
+		flex-basis: 40%;
+	}
+}
+
 /* A full link card as a slide: fill the slide's height so cards line up. */
 .full > * {
 	flex: 1;

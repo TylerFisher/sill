@@ -148,6 +148,8 @@ interface ArticleStripProps {
 	title: React.ReactNode;
 	/** Accessible name for the scrolling list. */
 	label: string;
+	/** An end card linking to the rest, when there's more than the slides. */
+	more?: { count: number; to: string };
 }
 
 interface StoryStripProps {
@@ -157,10 +159,21 @@ interface StoryStripProps {
 	others: NonNullable<MostRecentLinkPosts["storyLinks"]>;
 	/** Renders one article as a full link card with `meta` as its footer. */
 	renderCard: (link: StoryLink, meta: string) => React.ReactNode;
+	/** Network-wide counts (trending), not the viewer's network. */
+	everyone?: boolean;
+	/** Replaces the default header (left of the prev/next buttons). */
+	title?: React.ReactNode;
 }
 
 /** A feed story card's articles, each with its network share count. */
-const StoryStrip = ({ story, lead, others, renderCard }: StoryStripProps) => {
+const StoryStrip = ({
+	story,
+	lead,
+	others,
+	renderCard,
+	everyone,
+	title,
+}: StoryStripProps) => {
 	const slides = [
 		{
 			link: lead,
@@ -175,8 +188,17 @@ const StoryStrip = ({ story, lead, others, renderCard }: StoryStripProps) => {
 	return (
 		<ArticleStrip
 			slides={slides}
-			title={<StoryLabel story={story} count={slides.length} />}
+			title={title ?? <StoryLabel story={story} count={slides.length} />}
 			label="Articles on this story"
+			// Network-wide, the rest of the story's coverage is one tap away.
+			more={
+				everyone && (story.size ?? 0) > slides.length
+					? {
+							count: (story.size ?? 0) - slides.length,
+							to: `/links/stories/${story.id}`,
+						}
+					: undefined
+			}
 		/>
 	);
 };
@@ -186,7 +208,12 @@ const StoryStrip = ({ story, lead, others, renderCard }: StoryStripProps) => {
  * headline and an optional meta line. The next slide peeks in from the right
  * to signal there's more; prev/next buttons sit beside the title.
  */
-export const ArticleStrip = ({ slides, title, label }: ArticleStripProps) => {
+export const ArticleStrip = ({
+	slides,
+	title,
+	label,
+	more,
+}: ArticleStripProps) => {
 	const trackRef = useRef<HTMLDivElement>(null);
 	const [atStart, setAtStart] = useState(true);
 	const [atEnd, setAtEnd] = useState(false);
@@ -314,6 +341,25 @@ export const ArticleStrip = ({ slides, title, label }: ArticleStripProps) => {
 							)}
 						</Card>
 					),
+				)}
+				{more && (
+					<Card asChild className={`${styles.slide} ${styles.more}`} size="2">
+						<NavLink to={more.to}>
+							<Flex
+								direction="column"
+								align="center"
+								justify="center"
+								gap="3"
+								height="100%"
+							>
+								<Layers size={24} color="var(--gray-11)" aria-hidden />
+								<Text size="3" weight="medium" align="center">
+									See {more.count} more{" "}
+									{more.count === 1 ? "article" : "articles"}
+								</Text>
+							</Flex>
+						</NavLink>
+					</Card>
 				)}
 			</div>
 		</Box>

@@ -1,6 +1,7 @@
 import { Flex, Text } from "@radix-ui/themes";
 import styles from "./NumberRanking.module.css";
 
+/** A trending rank, shown at the top left of its card. */
 const NumberRanking = ({
 	ranking,
 	layout,
@@ -9,11 +10,10 @@ const NumberRanking = ({
 		<Flex
 			justify="center"
 			align="center"
+			flexShrink="0"
 			className={styles["ranking-wrapper"]}
 			width={layout === "dense" ? "30px" : "40px"}
 			height={layout === "dense" ? "30px" : "40px"}
-			top={layout === "dense" ? "5px" : "10px"}
-			right={layout === "dense" ? "5px" : "10px"}
 		>
 			<Text
 				size={layout === "dense" ? "4" : "5"}

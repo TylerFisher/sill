@@ -2,7 +2,6 @@ import {
 	Box,
 	Button,
 	Callout,
-	Card,
 	Flex,
 	Heading,
 	Separator,
@@ -16,6 +15,7 @@ import { Await, NavLink } from "react-router";
 import LinkRep from "~/components/linkPosts/LinkRep";
 import NumberRanking from "~/components/linkPosts/NumberRanking";
 import PostRep from "~/components/linkPosts/PostRep";
+import StoryStrip, { MoreCoverage } from "~/components/linkPosts/StoryStrip";
 import Layout from "~/components/nav/Layout";
 import { apiGetNetworkTopTen } from "~/utils/api-client.server";
 import { getUserFromContext } from "~/utils/context.server";
@@ -61,6 +61,31 @@ const PromoContent = () => (
 const TopTen = ({ loaderData }: Route.ComponentProps) => {
 	const { existingUser, topTen } = loaderData;
 	const layout = useLayout();
+	// The rank, and why: how many people are sharing the item right now.
+	const rankRow = (
+		n: number,
+		linkPost: {
+			uniqueActorsCount: number;
+			story?: { size?: number };
+			storyLinks?: unknown[];
+		},
+	) => {
+		const people = linkPost.uniqueActorsCount;
+		const who = `${people.toLocaleString("en-US")} ${people === 1 ? "person is" : "people are"} sharing`;
+		const articles = linkPost.storyLinks?.length
+			? Math.max(linkPost.story?.size ?? 0, linkPost.storyLinks.length + 1)
+			: 0;
+		return (
+			<Flex align="center" gap="3" style={{ minWidth: 0 }}>
+				<NumberRanking ranking={n} layout={layout} />
+				<Text size={layout === "dense" ? "2" : "3"} color="gray">
+					{articles
+						? `${who} ${articles.toLocaleString("en-US")} articles on this story`
+						: `${who} this`}
+				</Text>
+			</Flex>
+		);
+	};
 
 	return (
 		<>
@@ -110,21 +135,57 @@ const TopTen = ({ loaderData }: Route.ComponentProps) => {
 							<Box mb={!existingUser ? "100px" : "0"}>
 								{topTen.map((linkPost, index) => (
 									<>
-										<Card key={linkPost.link?.id}>
-											<NumberRanking ranking={index + 1} layout={layout} />
-											{linkPost.link && (
-												<LinkRep
-													link={{
-														...linkPost.link,
-														url: linkPost.link.giftUrl || linkPost.link.url,
-													}}
-													instance={undefined}
-													bsky={undefined}
-													layout={layout}
-													toolbar={false}
-													isBookmarked={undefined}
-													subscribed={loaderData.subscribed}
-												/>
+										<Box key={linkPost.link?.id}>
+											{linkPost.link &&
+											linkPost.storyLinks?.length &&
+											linkPost.story ? (
+												<Box mb={layout === "default" ? "5" : "0"}>
+													<StoryStrip
+														story={linkPost.story}
+														lead={linkPost.link}
+														others={linkPost.storyLinks}
+														everyone
+														title={rankRow(index + 1, linkPost)}
+														renderCard={(link) => (
+															<LinkRep
+																link={{
+																	...link,
+																	url: link.giftUrl || link.url,
+																}}
+																instance={undefined}
+																bsky={undefined}
+																layout={layout}
+																toolbar={false}
+																isBookmarked={undefined}
+																subscribed={loaderData.subscribed}
+																uniform
+															/>
+														)}
+													/>
+												</Box>
+											) : (
+												linkPost.link && (
+													<>
+														<Box mb="4">{rankRow(index + 1, linkPost)}</Box>
+														<LinkRep
+															link={{
+																...linkPost.link,
+																url: linkPost.link.giftUrl || linkPost.link.url,
+															}}
+															instance={undefined}
+															bsky={undefined}
+															layout={layout}
+															toolbar={false}
+															isBookmarked={undefined}
+															subscribed={loaderData.subscribed}
+															footer={
+																linkPost.story && (
+																	<MoreCoverage story={linkPost.story} />
+																)
+															}
+														/>
+													</>
+												)
 											)}
 
 											{linkPost.posts && (
@@ -153,7 +214,7 @@ const TopTen = ({ loaderData }: Route.ComponentProps) => {
 													</Box>
 												</>
 											)}
-										</Card>
+										</Box>
 										{index < topTen.length - 1 && layout === "default" && (
 											<Separator size="4" my="7" />
 										)}

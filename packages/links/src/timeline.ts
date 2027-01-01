@@ -526,27 +526,27 @@ const assemblePage = async (
       mostRecentPostDate: new Date(entry.mostRecent),
       posts: [], // hydrated on demand
       avatars: entry.item.avatars,
-      ...(args.stories ? storyFields(entry) : {}),
+      ...(args.stories ? storyFields(entry.item) : {}),
     });
   }
   return items;
 };
 
-/** A story entry's `story` and `storyLinks` (ranked with `stories: true`). */
-const storyFields = (entry: RankedEntry) => ({
-  ...(entry.item.story
+/** A story entry's `story` and `storyLinks` (listed with `stories: true`). */
+export const storyFields = (item: UrlItem) => ({
+  ...(item.story
     ? {
         story: {
-          id: entry.item.story.id,
-          label: entry.item.story.label,
-          size: entry.item.story.size,
-          leadShares: entry.item.linkShares,
+          id: item.story.id,
+          label: item.story.label,
+          size: item.story.size,
+          leadShares: item.linkShares,
         },
       }
     : {}),
-  ...(entry.item.links?.length
+  ...(item.links?.length
     ? {
-        storyLinks: entry.item.links.map((l) => ({
+        storyLinks: item.links.map((l) => ({
           link: urlItemToLink(l, null),
           uniqueActorsCount: l.shares ?? 0,
         })),
@@ -630,7 +630,7 @@ const hydratePage = async (
       mostRecentPostDate: new Date(entry.mostRecent),
       posts,
       avatars: avatarsFromPosts(posts),
-      ...(args.stories ? storyFields(entry) : {}),
+      ...(args.stories ? storyFields(entry.item) : {}),
     });
   }
   return items;

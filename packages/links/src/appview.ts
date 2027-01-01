@@ -587,11 +587,13 @@ export const fetchUrlPage = async (
  * Powers Sill's discovery "Trending links" page. Never returns `cold`.
  */
 export const fetchNetworkTrending = async (
-  opts: { limit?: number } = {}
+  opts: { limit?: number; stories?: boolean } = {}
 ): Promise<UrlItem[]> => {
   const params = new URLSearchParams();
   // No days/hours — let network-trending use its server-side default window.
   params.set("limit", String(opts.limit ?? 10));
+  // Group a story's links (up to five) into one entry, like the feed.
+  if (opts.stories) params.set("stories", "true");
   const res = await appViewGet<ListResponse>("/v1/network-trending", params);
   return res.items;
 };

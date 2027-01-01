@@ -51,7 +51,7 @@ import {
   urlItemToLink,
 } from "./appview.js";
 import { serializeProfileDescriptionToHtml } from "./record-mappers/shared.js";
-import { sourceIdForList } from "./timeline.js";
+import { sourceIdForList, storyFields } from "./timeline.js";
 
 const PAGE_SIZE = 10;
 
@@ -463,6 +463,8 @@ export interface TopTenResults {
   link: Link | null;
   posts?: (LinkPost & { count: number })[];
   mostRecentPostDate: Date;
+  story?: MostRecentLinkPosts["story"];
+  storyLinks?: MostRecentLinkPosts["storyLinks"];
 }
 
 /**
@@ -472,7 +474,7 @@ export interface TopTenResults {
  */
 export const networkTopTen = async (): Promise<TopTenResults[]> => {
   if (!appViewEnabled()) return [];
-  const items = await fetchNetworkTrending({ limit: 10 });
+  const items = await fetchNetworkTrending({ limit: 10, stories: true });
   return items.map((item) => {
     // The AppView supplies the most-shared post for the URL (topPost); map it
     // to Sill's post shape. `count` is that post's reposts + quotes.
@@ -484,6 +486,7 @@ export const networkTopTen = async (): Promise<TopTenResults[]> => {
       link: urlItemToLink(item, null),
       mostRecentPostDate: new Date(toIso(item.mostRecent) ?? Date.now()),
       posts,
+      ...storyFields(item),
     };
   });
 };
