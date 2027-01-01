@@ -115,9 +115,9 @@ const TopTen = ({ loaderData }: Route.ComponentProps) => {
 						<TrendingUp />
 					</Callout.Icon>
 					<Callout.Text>
-						Trending is a list of the most popular links on Sill right now. Sill
-						calculates popularity by looking at the number of accounts Sill
-						knows about who have posted a link on Bluesky or Mastodon.
+						Trending shows the links people are sharing most right now, counted
+						across all of Bluesky and the Mastodon accounts Sill users follow.
+						Articles about the same news are grouped into one story.
 					</Callout.Text>
 				</Callout.Root>
 
