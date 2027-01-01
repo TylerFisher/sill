@@ -13,7 +13,6 @@ import digest from "./routes/digest.js";
 import filterPresets from "./routes/filter-presets.js";
 import links from "./routes/links.js";
 import lists from "./routes/lists.js";
-import maintainPartitions from "./routes/maintain-partitions.js";
 import mastodon from "./routes/mastodon.js";
 import mute from "./routes/mute.js";
 import newsletter from "./routes/newsletter.js";
@@ -44,7 +43,6 @@ const routes = app
   .route("/api/filter-presets", filterPresets)
   .route("/api/links", links)
   .route("/api/lists", lists)
-  .route("/api/maintain-partitions", maintainPartitions)
   .route("/api/mastodon", mastodon)
   .route("/api/mute", mute)
   .route("/api/newsletter", newsletter)

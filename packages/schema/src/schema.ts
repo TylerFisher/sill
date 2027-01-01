@@ -1,11 +1,10 @@
-import { desc, eq, getTableColumns, gte, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
   integer,
   json,
   pgEnum,
-  pgMaterializedView,
   pgTable,
   text,
   time,
@@ -16,12 +15,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm/relations";
 import type { MostRecentLinkPosts, NotificationQuery } from "./index.js";
-
-export const postType = pgEnum("post_type", [
-  "bluesky",
-  "mastodon",
-  "atbookmark",
-]);
 
 export const digestType = pgEnum("digest_type", ["email", "rss", "push"]);
 export const digestLayout = pgEnum("digest_layout", ["default", "dense"]);
@@ -262,34 +255,6 @@ export const blueskyMutedWord = pgTable(
   ]
 );
 
-export const link = pgTable(
-  "link",
-  {
-    id: uuid().primaryKey().notNull(),
-    url: text().notNull().unique(),
-    title: text().notNull(),
-    description: text(),
-    imageUrl: text(),
-    giftUrl: text(),
-    metadata: json().$type<Record<string, unknown>>(),
-    scraped: boolean().default(false),
-    publishedDate: timestamp({ precision: 3, mode: "string" }),
-    authors: json().$type<string[]>(),
-    siteName: text(),
-    topics: json().$type<string[]>(),
-  },
-  (table) => [
-    index("link_search_index").using(
-      "gin",
-      sql`(
-          setweight(to_tsvector('english', ${table.title}), 'A') ||
-          setweight(to_tsvector('english', ${table.description}), 'B')
-        )`
-    ),
-    uniqueIndex().using("btree", table.url),
-  ]
-);
-
 export const emailToken = pgTable(
   "email_token",
   {
@@ -403,62 +368,6 @@ export const filterPreset = pgTable(
     ),
     unique().on(table.userId, table.name),
   ]
-);
-
-export const linkPostDenormalized = pgTable(
-  "link_post_denormalized",
-  {
-    id: uuid().primaryKey().notNull(),
-    linkUrl: text()
-      .notNull()
-      .references(() => link.url),
-    postUrl: text().notNull(),
-    postText: text().notNull(),
-    postDate: timestamp({ precision: 3, mode: "string" }).notNull(),
-    postType: postType().notNull(),
-    postImages: json().$type<{ url: string; alt: string }[]>(),
-    actorUrl: text().notNull(),
-    actorHandle: text().notNull(),
-    actorName: text(),
-    actorAvatarUrl: text(),
-    quotedActorUrl: text(),
-    quotedActorHandle: text(),
-    quotedActorName: text(),
-    quotedActorAvatarUrl: text(),
-    quotedPostUrl: text(),
-    quotedPostText: text(),
-    quotedPostDate: timestamp({ precision: 3, mode: "string" }),
-    quotedPostType: postType(),
-    quotedPostImages: json().$type<{ url: string; alt: string }[]>(),
-    repostActorUrl: text(),
-    repostActorHandle: text(),
-    repostActorName: text(),
-    repostActorAvatarUrl: text(),
-    userId: uuid()
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    listId: uuid().references(() => list.id, { onDelete: "cascade" }),
-  },
-  (table) => {
-    return {
-      userIdIdx: index("link_post_denormalized_userId_idx").using(
-        "btree",
-        table.userId.asc().nullsLast()
-      ),
-      linkUrlIdx: index("link_post_denormalized_linkUrl_idx").using(
-        "btree",
-        table.linkUrl.asc().nullsLast()
-      ),
-      listIdIdx: index("link_post_denormalized_listId_idx").using(
-        "btree",
-        table.listId.asc().nullsLast()
-      ),
-      postDateIdx: index("link_post_denormalized_postDate_idx").using(
-        "btree",
-        table.postDate.asc().nullsLast()
-      ),
-    };
-  }
 );
 
 export const accountUpdateQueue = pgTable("account_update_queue", {
@@ -587,24 +496,6 @@ export const bookmarkTag = pgTable(
       ),
     ];
   }
-);
-
-export const linkPostDenormalizedRelations = relations(
-  linkPostDenormalized,
-  ({ one }) => ({
-    user: one(user, {
-      fields: [linkPostDenormalized.userId],
-      references: [user.id],
-    }),
-    list: one(list, {
-      fields: [linkPostDenormalized.listId],
-      references: [list.id],
-    }),
-    link: one(link, {
-      fields: [linkPostDenormalized.linkUrl],
-      references: [link.url],
-    }),
-  })
 );
 
 export const userRelations = relations(user, ({ one, many }) => ({
@@ -802,10 +693,6 @@ export const bookmarkRelations = relations(bookmark, ({ one, many }) => ({
     fields: [bookmark.userId],
     references: [user.id],
   }),
-  link: one(link, {
-    fields: [bookmark.linkUrl],
-    references: [link.url],
-  }),
   bookmarkTags: many(bookmarkTag),
 }));
 
@@ -827,69 +714,6 @@ export const bookmarkTagRelations = relations(bookmarkTag, ({ one }) => ({
     references: [tag.id],
   }),
 }));
-
-export const getUniqueActorsCountSql = (
-  postMuteCondition: unknown
-) => sql<number>`
-  CAST(LEAST(
-    -- Count by normalized names
-    COUNT(DISTINCT
-      CASE WHEN ${postMuteCondition} IS NOT NULL THEN
-        LOWER(REGEXP_REPLACE(
-          COALESCE(
-            ${linkPostDenormalized.repostActorName},
-            ${linkPostDenormalized.actorName}
-          ), '\\s*\\(.*?\\)\\s*', '', 'g'))
-      END
-    ),
-    -- Count by normalized handles
-    COUNT(DISTINCT
-      CASE WHEN ${postMuteCondition} IS NOT NULL THEN
-        CASE
-          WHEN ${linkPostDenormalized.postType} = 'mastodon' THEN
-            LOWER(substring(
-              COALESCE(
-                ${linkPostDenormalized.repostActorHandle},
-                ${linkPostDenormalized.actorHandle}
-              ) from '^@?([^@]+)(@|$)'))
-          ELSE
-            LOWER(replace(replace(
-              COALESCE(
-                ${linkPostDenormalized.repostActorHandle},
-                ${linkPostDenormalized.actorHandle}
-              ), '.bsky.social', ''), '@', ''))
-        END
-      END
-    )
-  ) as INTEGER)`;
-
-export const networkTopTenView = pgMaterializedView("network_top_ten").as(
-  (qb) =>
-    qb
-      .select({
-        link: {
-          ...getTableColumns(link),
-        },
-        mostRecentPostDate: sql<Date>`max(${linkPostDenormalized.postDate})`.as(
-          "mostRecentPostDate"
-        ),
-        uniqueActorsCount: getUniqueActorsCountSql(sql`1`).as(
-          "uniqueActorsCount"
-        ),
-      })
-      .from(linkPostDenormalized)
-      .innerJoin(link, eq(linkPostDenormalized.linkUrl, link.url))
-      .where(
-        gte(
-          linkPostDenormalized.postDate,
-          sql<Date>`now() - interval '3 hours'`
-        )
-      )
-      .groupBy(linkPostDenormalized.linkUrl, link.id)
-      .having(sql`count(*) > 0`)
-      .orderBy(desc(sql`"uniqueActorsCount"`), desc(sql`"mostRecentPostDate"`))
-      .limit(10)
-);
 
 export const syncJob = pgTable(
   "sync_job",

@@ -305,7 +305,7 @@ const findLinkParagraph = (
 };
 
 /**
- * Map a `site.standard.document` share to Sill's `linkPostDenormalized` shape:
+ * Map a `site.standard.document` share to Sill's `LinkPost` shape:
  * the card body is the block that links to the shared URL (rendered rich text)
  * plus a line linking to the full document on its publication.
  */

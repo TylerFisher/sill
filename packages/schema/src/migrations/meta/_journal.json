@@ -418,8 +418,15 @@
     {
       "idx": 59,
       "version": "7",
-      "when": 1798810963812,
-      "tag": "0059_add_story_grouping",
+      "when": 1798811922080,
+      "tag": "0059_remove_legacy_link_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798813716387,
+      "tag": "0060_add_story_grouping",
       "breakpoints": true
     }
   ]

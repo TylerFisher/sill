@@ -417,7 +417,7 @@ const handleLinkTitle = async (title: string) => {
  * normalised (shortener expansion, gift link detection is a no-op here — the
  * AppView re-canonicalises). The legacy DB-shaped `{ link, denormalized }`
  * tuple is gone: the worker now pushes shares to the AppView instead of
- * writing them to `linkPostDenormalized`.
+ * writing them to the database.
  */
 export const processBlueskyLink = async (
   t: AppBskyFeedDefs.FeedViewPost,
