@@ -414,6 +414,13 @@
       "when": 1783373558143,
       "tag": "0058_add_filter_preset",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798810963812,
+      "tag": "0059_add_story_grouping",
+      "breakpoints": true
     }
   ]
 }

@@ -6,9 +6,10 @@ import {
   DataList,
   Flex,
   Heading,
+  Switch,
   Text,
 } from "@radix-ui/themes";
-import { Form, Link } from "react-router";
+import { Form, Link, useFetcher } from "react-router";
 import SubmitButton from "~/components/forms/SubmitButton";
 import Layout from "~/components/nav/Layout";
 import SettingsTabNav from "~/components/settings/SettingsTabNav";
@@ -28,6 +29,11 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export default function AccountSettings({ loaderData }: Route.ComponentProps) {
   const { user, subscribed } = loaderData;
+  const storyFetcher = useFetcher();
+  // Optimistic: show the submitted value while the save is in flight.
+  const storyGrouping = storyFetcher.formData
+    ? storyFetcher.formData.get("enabled") === "true"
+    : user.storyGrouping;
   const signedUpOn = new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "long",
@@ -63,6 +69,32 @@ export default function AccountSettings({ loaderData }: Route.ComponentProps) {
             )}`}</DataList.Value>
           </DataList.Item>
         </DataList.Root>
+        <Heading as="h5" size="4" mt="6" mb="2">
+          Feed
+        </Heading>
+        <Text as="label" size="3">
+          <Flex gap="3" align="start">
+            <Switch
+              mt="1"
+              checked={storyGrouping}
+              onCheckedChange={(enabled) =>
+                storyFetcher.submit(
+                  { enabled: String(enabled) },
+                  { method: "post", action: "/api/story-grouping" }
+                )
+              }
+            />
+            <Box>
+              <Text as="p" weight="medium">
+                Group stories
+              </Text>
+              <Text as="p" size="2" color="gray">
+                Show links about the same news story together in your feed and
+                daily digest.
+              </Text>
+            </Box>
+          </Flex>
+        </Text>
         <Heading as="h5" size="4" mt="6" mb="2">
           Account actions
         </Heading>

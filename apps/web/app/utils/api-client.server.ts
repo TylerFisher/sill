@@ -1315,6 +1315,18 @@ export async function apiGetCurrentSubscription(request: Request) {
   return json;
 }
 
+/** Turn story grouping in the feed and digest on or off. */
+export async function apiSetStoryGrouping(request: Request, enabled: boolean) {
+  const client = createApiClient(request);
+  const response = await client.api.links["story-grouping"].$put({
+    json: { enabled },
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to update story grouping: ${response.status}`);
+  }
+  return response.json();
+}
+
 /**
  * Get active subscription for user via API
  */

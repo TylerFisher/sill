@@ -1,7 +1,9 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 import { getUserIdFromSession } from "@sill/auth";
+import { db, user } from "@sill/schema";
 import {
   getTimeline,
   findLinksByAuthor,
@@ -79,12 +81,16 @@ const links = new Hono()
     const { storyUrl, ...params } = c.req.valid("query");
 
     try {
+      const prefs = await db.query.user.findFirst({
+        where: eq(user.id, userId),
+        columns: { storyGrouping: true },
+      });
       const result = await getTimeline({
         userId,
         ...params,
         storyUrls: storyUrl,
-        // The feed groups a story's links into one entry.
-        stories: true,
+        // The feed groups a story's links into one entry, unless turned off.
+        stories: prefs?.storyGrouping ?? true,
       });
       // `cold` = the viewer's AppView seed is still warming (empty feed right
       // after onboarding is expected, not "no links"). Clients show a seeding
@@ -180,6 +186,28 @@ const links = new Hono()
       count: 0,
     });
   })
+  // PUT /api/links/story-grouping - Turn story grouping in the feed and digest on or off
+  .put(
+    "/story-grouping",
+    zValidator("json", z.object({ enabled: z.boolean() })),
+    async (c) => {
+      const userId = await getUserIdFromSession(c.req.raw);
+      if (!userId) {
+        return c.json({ error: "Not authenticated" }, 401);
+      }
+      const { enabled } = c.req.valid("json");
+      try {
+        await db
+          .update(user)
+          .set({ storyGrouping: enabled })
+          .where(eq(user.id, userId));
+        return c.json({ storyGrouping: enabled });
+      } catch (error) {
+        console.error("Story grouping update error:", error);
+        return c.json({ error: "Internal server error" }, 500);
+      }
+    }
+  )
   .get("/trending", async (c) => {
     try {
       const result = await networkTopTen();

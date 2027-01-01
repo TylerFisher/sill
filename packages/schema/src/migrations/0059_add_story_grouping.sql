@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "story_grouping" boolean DEFAULT true NOT NULL;

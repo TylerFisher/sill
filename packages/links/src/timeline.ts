@@ -526,7 +526,7 @@ const assemblePage = async (
       mostRecentPostDate: new Date(entry.mostRecent),
       posts: [], // hydrated on demand
       avatars: entry.item.avatars,
-      ...storyFields(entry),
+      ...(args.stories ? storyFields(entry) : {}),
     });
   }
   return items;
@@ -630,7 +630,7 @@ const hydratePage = async (
       mostRecentPostDate: new Date(entry.mostRecent),
       posts,
       avatars: avatarsFromPosts(posts),
-      ...storyFields(entry),
+      ...(args.stories ? storyFields(entry) : {}),
     });
   }
   return items;

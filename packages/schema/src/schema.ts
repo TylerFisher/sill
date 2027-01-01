@@ -324,6 +324,8 @@ export const user = pgTable(
     emailConfirmed: boolean("email_confirmed").default(false).notNull(),
     plusOverride: boolean("plus_override").default(false).notNull(),
     seenPlusPromo: boolean("seen_plus_promo").default(false).notNull(),
+    // Group a story's links into one entry in the feed and digest.
+    storyGrouping: boolean("story_grouping").default(true).notNull(),
   },
   (table) => [
     uniqueIndex("user_email_key")
